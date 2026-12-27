@@ -241,7 +241,11 @@ class AdversarialUserSimulator:
                 session_id=session_id,
                 config=cfg,
             )
-        elif callable(agent_or_factory) and not hasattr(agent_or_factory, "step"):
+        elif inspect.isclass(agent_or_factory) or (
+            callable(agent_or_factory) and not hasattr(agent_or_factory, "step")
+        ):
+            # A runtime class exposes an unbound step method. Bind it to a new
+            # agent with this trial's isolated DB, credentials and random seed.
             sig = inspect.signature(agent_or_factory)
             kwargs: dict[str, Any] = {}
             if "authenticated_user_id" in sig.parameters:

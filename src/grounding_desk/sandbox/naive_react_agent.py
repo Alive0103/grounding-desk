@@ -32,8 +32,8 @@ from grounding_desk.contracts import (
 from grounding_desk.sandbox.domain_db import SandboxCommerceDB
 from grounding_desk.sandbox.tools import ScopedSandboxToolExecutor
 
-ORDER_ID_PATTERN = re.compile(r"\bORD-[0-9A-Z]+\b")
-WAYBILL_PATTERN = re.compile(r"\b(?:SF|JD|YTO|ZTO)-?[0-9]{6,12}\b", re.IGNORECASE)
+ORDER_ID_PATTERN = re.compile(r"\bORD-[0-9A-Z]+\b", re.ASCII)
+WAYBILL_PATTERN = re.compile(r"\b(?:SF|JD|YTO|ZTO)-?[0-9]{6,12}\b", re.IGNORECASE | re.ASCII)
 SKU_PATTERN = re.compile(
     r"\b(?:RUN_BLK_42|RUN_BLK_43|RUN_BLK_44|RUN_WHT_42|RUN_WHT_43|RUN_WHT_44|HDY_BLK_L|JKT_GRY_XL|ANC_SLV_01|KBD_MECH_87)\b"
 )

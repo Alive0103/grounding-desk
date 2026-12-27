@@ -18,8 +18,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from grounding_desk.contracts.memory import PinnedCommitment, ToolReceipt
-
-ENTITY_TOKEN_RE = re.compile(r"\b(?:ORD|RF|EXC|SF|CPN)-[A-Za-z0-9_-]+\b")
+from grounding_desk.memory.receipt_ledger import ENTITY_ID_RE as ENTITY_TOKEN_RE
 
 # External Markdown image auto-GET exfiltration (`![alt](http://...)`, `![alt](https://...)`, `![alt](//...)`)
 _MD_EXTERNAL_IMAGE_RE = re.compile(

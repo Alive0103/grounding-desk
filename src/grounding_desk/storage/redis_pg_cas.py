@@ -19,6 +19,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from typing import Any
+from weakref import WeakValueDictionary
 
 from grounding_desk.contracts import (
     BusinessEvent,
@@ -529,6 +530,7 @@ class InMemoryPGPoolEmulator:
 
     def __init__(self) -> None:
         self._lock = asyncio.Lock()
+        self._creation_locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
         self.applied_schema_sql: str = ""
         self._active_tenant_rls: str | None = None
 
@@ -572,6 +574,16 @@ class InMemoryPGPoolEmulator:
     async def execute_schema(self, ddl_sql: str) -> None:
         async with self._lock:
             self.applied_schema_sql = ddl_sql
+
+    def creation_lock(self, session_id: str) -> asyncio.Lock:
+        """Serialize creation per ID across stores sharing this single-loop emulator."""
+        return self._creation_locks.setdefault(session_id, asyncio.Lock())
+
+    async def reject_expired_id(self, session_id: str) -> None:
+        """Enforce globally unique IDs without loading another tenant's snapshot."""
+        async with self._lock:
+            if self._session_events.get(session_id):
+                raise StaleSessionCommitError("ERR_SESSION_EXPIRED", session_id=session_id)
 
     async def append_session_event_and_outbox(
         self,
@@ -1057,7 +1069,7 @@ class RedisPostgresCASStore(AbstractSessionStore):
     ) -> SessionEnvelope:
         await self._ensure_initialized()
         key = self._session_key(session_id)
-        async with self._coord_lock:
+        async with self._coord_lock, self._pg.creation_lock(session_id):
             existing_hash = await self._redis.hgetall(key)
             if existing_hash and "envelope_json" in existing_hash:
                 envelope = SessionEnvelope.model_validate_json(existing_hash["envelope_json"])
@@ -1066,6 +1078,8 @@ class RedisPostgresCASStore(AbstractSessionStore):
                 envelope.active_turn_epoch = int(existing_hash["active_turn_epoch"])
                 return envelope
 
+            # Check before publishing a new hot hash so retries cannot see a false v1.
+            await self._pg.reject_expired_id(session_id)
             now_ts = time.time()
             envelope = SessionEnvelope(
                 session_id=session_id,
@@ -1079,7 +1093,7 @@ class RedisPostgresCASStore(AbstractSessionStore):
                 last_updated_ts=now_ts,
             )
             env_json = envelope.model_dump_json()
-            await self._redis.hsetnx_hash(
+            created, _ = await self._redis.hsetnx_hash(
                 key,
                 {
                     "state_version": "1",
@@ -1089,6 +1103,11 @@ class RedisPostgresCASStore(AbstractSessionStore):
                 },
                 ttl_seconds=self._session_ttl,
             )
+            if not created:
+                current = await self.get_envelope(session_id)
+                if current is None:
+                    raise StaleSessionCommitError("ERR_SESSION_EXPIRED", session_id=session_id)
+                return current
             await self._pg.append_session_event_and_outbox(
                 tenant_id=tenant_id,
                 session_id=session_id,
@@ -1217,10 +1236,11 @@ class RedisPostgresCASStore(AbstractSessionStore):
     ) -> SessionEnvelope:
         await self._ensure_initialized()
         key = self._session_key(envelope.session_id)
-        async with self._coord_lock:
+        async with self._coord_lock, self._pg.creation_lock(envelope.session_id):
             if await self._redis.exists(key) == 1:
                 raise ValueError(f"Target fork session '{envelope.session_id}' already exists")
 
+            await self._pg.reject_expired_id(envelope.session_id)
             forked = envelope.model_copy(deep=True)
             forked.last_updated_ts = time.time()
             env_json = forked.model_dump_json()

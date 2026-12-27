@@ -216,7 +216,11 @@ class AbstractSessionStore(ABC):
         tenant_id: str = "default",
         channel: str = "app_im",
     ) -> SessionEnvelope:
-        """Atomically fetch existing envelope or create version-1 `SessionEnvelope`."""
+        """Return a live envelope or create version 1 for a previously unused ID.
+
+        An evicted session with retained events raises StaleSessionCommitError
+        (ERR_SESSION_EXPIRED). Use a fresh ID for a new conversation or a fork.
+        """
 
     @abstractmethod
     async def bump_turn_epoch(self, session_id: str) -> int:
@@ -270,7 +274,11 @@ class AbstractSessionStore(ABC):
         source_session_id: str,
         source_version: int,
     ) -> SessionEnvelope:
-        """Persist a newly forked `SessionEnvelope` and record its initial fork audit event."""
+        """Persist a fork and its audit event under an unused session ID.
+
+        A live target raises ValueError. An evicted target with retained events
+        raises StaleSessionCommitError (ERR_SESSION_EXPIRED).
+        """
 
     # ------------------------------------------------------------------
     # Transcript & Burst-Safe Unanswered Turn Claiming

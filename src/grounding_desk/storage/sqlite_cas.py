@@ -300,6 +300,16 @@ class SQLiteCASStore(AbstractSessionStore):
             envelope.active_turn_epoch = int(row["active_turn_epoch"])
             return envelope
 
+    @staticmethod
+    async def _reject_expired_id(conn: aiosqlite.Connection, session_id: str) -> None:
+        # Called after a hot miss inside BEGIN IMMEDIATE. Forks may start above v1.
+        async with conn.execute(
+            "SELECT 1 FROM dialogue_session_events WHERE session_id = ? LIMIT 1;",
+            (session_id,),
+        ) as cursor:
+            if await cursor.fetchone() is not None:
+                raise StaleSessionCommitError("ERR_SESSION_EXPIRED", session_id=session_id)
+
     async def get_or_create_envelope(
         self,
         session_id: str,
@@ -324,6 +334,7 @@ class SQLiteCASStore(AbstractSessionStore):
                 envelope.active_turn_epoch = int(row["active_turn_epoch"])
                 return envelope
 
+            await self._reject_expired_id(conn, session_id)
             now_ts = time.time()
             envelope = SessionEnvelope(
                 session_id=session_id,
@@ -613,6 +624,7 @@ class SQLiteCASStore(AbstractSessionStore):
             if await cursor.fetchone() is not None:
                 raise ValueError(f"Target fork session '{envelope.session_id}' already exists")
 
+            await self._reject_expired_id(conn, envelope.session_id)
             now_ts = time.time()
             forked = envelope.model_copy(deep=True)
             forked.last_updated_ts = now_ts

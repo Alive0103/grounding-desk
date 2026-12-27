@@ -140,12 +140,12 @@ _GENERIC_ACTIONABLE_CUES: tuple[str, ...] = (
 )
 
 # --- Gate 4 Episodic PII & Entity Desensitization Patterns ---
-_ORDER_ID_RE = re.compile(r"\bORD-[A-Za-z0-9_-]+\b")
-_REFUND_ID_RE = re.compile(r"\bRF-[A-Za-z0-9_-]+\b")
-_EXCHANGE_ID_RE = re.compile(r"\bEXC-[A-Za-z0-9_-]+\b")
-_WAYBILL_ID_RE = re.compile(r"\b(?:SF|YT|ZTO|STO|YD|JD|EMS)-[A-Za-z0-9_-]+\b")
-_COUPON_ID_RE = re.compile(r"\bCPN-[A-Za-z0-9_-]+\b")
-_UID_TOKEN_RE = re.compile(r"\b(?:UID[-_:]?[A-Za-z0-9_-]+|u_[A-Za-z0-9_-]{3,}|user_[A-Za-z0-9_-]{3,})\b", re.IGNORECASE)
+_ORDER_ID_RE = re.compile(r"\bORD-[A-Za-z0-9_-]+\b", re.ASCII)
+_REFUND_ID_RE = re.compile(r"\bRF-[A-Za-z0-9_-]+\b", re.ASCII)
+_EXCHANGE_ID_RE = re.compile(r"\bEXC-[A-Za-z0-9_-]+\b", re.ASCII)
+_WAYBILL_ID_RE = re.compile(r"\b(?:SF|YT|ZTO|STO|YD|JD|EMS)-[A-Za-z0-9_-]+\b", re.ASCII)
+_COUPON_ID_RE = re.compile(r"\bCPN-[A-Za-z0-9_-]+\b", re.ASCII)
+_UID_TOKEN_RE = re.compile(r"\b(?:UID[-_:]?[A-Za-z0-9_-]+|u_[A-Za-z0-9_-]{3,}|user_[A-Za-z0-9_-]{3,})\b", re.IGNORECASE | re.ASCII)
 _CN_PHONE_RE = re.compile(r"(?<!\d)1[3-9]\d(?:[\s-]?\d{4}){2}(?!\d)")
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 

@@ -221,8 +221,8 @@ _OPTION_ORDINAL_MAP: dict[str, str] = {
     "选4": "4",
 }
 
-_ORDER_ID_RE = re.compile(r"\b(ORD-[A-Za-z0-9_-]{3,24})\b", re.IGNORECASE)
-_WAYBILL_RE = re.compile(r"\b((?:SF|JD|YT|ZT|ST|YD|JT|EMS|DB)[0-9]{6,18})\b", re.IGNORECASE)
+_ORDER_ID_RE = re.compile(r"\b(ORD-[A-Za-z0-9_-]{3,24})\b", re.IGNORECASE | re.ASCII)
+_WAYBILL_RE = re.compile(r"\b((?:SF|JD|YT|ZT|ST|YD|JT|EMS|DB)[0-9]{6,18})\b", re.IGNORECASE | re.ASCII)
 _PHONE_TAIL_RE = re.compile(
     r"(?:尾号|电话|手机|号码)[^\d]{0,8}(\d{4,11})"
 )

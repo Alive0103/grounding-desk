@@ -241,6 +241,57 @@ async def test_expired_session_fencing(store: AbstractSessionStore) -> None:
     assert exc_own.value.reason == "ERR_SESSION_EXPIRED"
 
 
+async def test_expired_ids_cannot_restart_or_be_fork_targets(store: AbstractSessionStore) -> None:
+    """A fork starting at v2 also owns its session ID, even without a v1 event."""
+    assert isinstance(store, (SQLiteCASStore, RedisPostgresCASStore))
+    source = await store.get_or_create_envelope("source", "customer")
+    epoch = await store.bump_turn_epoch("source")
+    source.turn_index = 1
+    await store.commit_envelope_cas(1, epoch, source)
+    debugger = TimeTravelDebugger(store)
+    await debugger.fork_at_version("source", 2, "branch")
+
+    for sid in ("source", "branch"):
+        events = await store.list_session_events(sid)
+        await store.expire_session(sid)
+        for _ in range(2):
+            with pytest.raises(StaleSessionCommitError) as exc:
+                await store.get_or_create_envelope(sid, "customer")
+            assert exc.value.reason == "ERR_SESSION_EXPIRED"
+            assert await store.get_envelope(sid) is None
+
+        other = "source" if sid == "branch" else "branch"
+        with pytest.raises(StaleSessionCommitError) as exc:
+            await debugger.fork_at_version(other, 2, sid)
+        assert exc.value.reason == "ERR_SESSION_EXPIRED"
+        assert await store.get_envelope(sid) is None
+        assert await store.list_session_events(sid) == events
+        if isinstance(store, RedisPostgresCASStore):
+            assert len(await store.pg_pool.list_outbox_events(sid)) == len(events)
+
+    assert (await store.get_or_create_envelope("fresh", "customer")).state_version == 1
+
+
+async def test_shared_redis_pg_concurrent_first_open(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Different store instances can miss the same hot key before either creates it."""
+    async with RedisPostgresCASStore() as a, RedisPostgresCASStore(a.redis_client, a.pg_pool) as b:
+        read = a.redis_client.hgetall
+
+        async def delayed_read(key: str) -> dict[str, str]:
+            result = await read(key)
+            await asyncio.sleep(0)
+            return result
+
+        monkeypatch.setattr(a.redis_client, "hgetall", delayed_read)
+        first, second = await asyncio.gather(
+            a.get_or_create_envelope("new", "customer"),
+            b.get_or_create_envelope("new", "customer"),
+        )
+        assert first == second
+        assert len(await a.list_session_events("new")) == 1
+        assert len(await a.pg_pool.list_outbox_events("new")) == 1
+
+
 async def test_disk_sqlite_wal_mode_and_parallel_coroutine_cas_race(tmp_path: Path) -> None:
     """Verify file-backed SQLite enables WAL mode and guarantees single winner under 12-way race."""
     db_file = tmp_path / "grounding_desk_cas.sqlite3"

@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 
 from grounding_desk.contracts.memory import ReceiptProvenance, ToolReceipt
 
-ENTITY_ID_RE = re.compile(r"\b(?:ORD|RF|EXC|SF|CPN)-[A-Za-z0-9_-]+\b")
+ENTITY_ID_RE = re.compile(r"\b(?:ORD|RF|EXC|SF|CPN)-[A-Za-z0-9_-]+\b", re.ASCII)
 _CJK_RE = re.compile(r"[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]")
 
 _PRIORITY_SCALAR_KEYS: tuple[str, ...] = (
