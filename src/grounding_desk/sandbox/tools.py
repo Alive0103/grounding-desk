@@ -218,7 +218,8 @@ class ScopedSandboxToolExecutor:
         session_id: str | None,
         turn_index: int,
     ) -> tuple[OrderRecord | None, ToolExecutionTuple | None]:
-        order = self.db.orders.get(order_id)
+        norm_order_id = order_id.strip().upper()
+        order = self.db.orders.get(order_id) or self.db.orders.get(norm_order_id)
         if order is None:
             payload = {
                 "ok": False,

@@ -22,11 +22,17 @@ from .compiler.compact_dsl import (
     estimate_qwen_bpe_tokens,
 )
 from .concurrency.ingress_aggregator import AdaptiveIngressAggregator, RawInboundEvent
-from .concurrency.turn_coordinator import CollisionDecision, SessionTurnCoordinator
+from .concurrency.turn_coordinator import (
+    CollisionDecision,
+    DuplicateInFlightWriteError,
+    SessionTurnCoordinator,
+    StaleEpochError,
+)
 from .contracts import ARQCheckpoint, DUCompilationResult, HumanWrapUpWriteback
 from .runtime import HUMAN, GroundingDesk
 from .sandbox.domain_db import FaultMode, SandboxCommerceDB
 from .sandbox.naive_react_agent import NaiveReActBaselineAgent
+from .storage.base import StaleSessionCommitError
 from .storage.sqlite_cas import SQLiteCASStore
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
@@ -60,15 +66,55 @@ def _user_orders(desk: GroundingDesk) -> list[dict[str, str]]:
     ]
 
 
+def _rebind_button_token(raw_token: str, new_sid: str) -> str:
+    """Re-bind the session scope (`sid`) inside a serialized `BUTTON_PREFIX` token."""
+    if not raw_token.startswith(BUTTON_PREFIX):
+        return raw_token
+    try:
+        payload = json.loads(raw_token[len(BUTTON_PREFIX) :])
+    except json.JSONDecodeError:
+        return raw_token
+    if not isinstance(payload, dict):
+        return raw_token
+    updated = {"sid": new_sid, **{k: v for k, v in payload.items() if k != "sid"}}
+    return BUTTON_PREFIX + json.dumps(updated)
+
+
 def _rebind_pair_session_id(
     desk: GroundingDesk,
     baseline: NaiveReActBaselineAgent,
     new_sid: str,
 ) -> None:
     """Re-bind all internal session identifiers on a cloned `(desk, baseline)` pair."""
+    old_sid = desk.env.session_id
     desk.env.session_id = new_sid
     desk.tools.default_session_id = new_sid
     desk.ledger.default_session_id = new_sid
+    desk.ledger._receipts = [
+        r.model_copy(update={"session_id": new_sid}) if r.session_id == old_sid else r
+        for r in desk.ledger._receipts
+    ]
+    for cmt in desk.commitments:
+        if cmt.session_id == old_sid:
+            cmt.session_id = new_sid
+    for frame in (*desk.env.frame_stack, *desk.env.dormant_frames):
+        pc = frame.pending_confirmation
+        if pc is not None and f":{old_sid}:" in pc.idempotency_key:
+            pc.idempotency_key = pc.idempotency_key.replace(f":{old_sid}:", f":{new_sid}:", 1)
+    desk.issued = {_rebind_button_token(tok, new_sid) for tok in desk.issued}
+
+    for ticket_map in (desk.handoff._active_tickets, desk.handoff._last_handoff_context):
+        if old_sid in ticket_map:
+            tkt = ticket_map.pop(old_sid)
+            tkt.session_id = new_sid
+            tkt.whisper_card.session_id = new_sid
+            ticket_map[new_sid] = tkt
+    if desk.handoff._cooldown_until:
+        desk.handoff._cooldown_until = {
+            (new_sid if s == old_sid else s, code): deadline
+            for (s, code), deadline in desk.handoff._cooldown_until.items()
+        }
+
     baseline.session_id = new_sid
     baseline.executor.default_session_id = new_sid
 
@@ -216,17 +262,18 @@ class Session:
 
         wrapping = isinstance(body, WrapUp)
         if wrapping:
-            text = body.summary
+            text = body.summary.replace("\x00", "")
         else:
             text, batches = await body.aggregate(self.desk.env.session_id)
+            text = text.replace("\x00", "")
             for batch in batches:
                 mark(f"{batch.flush_reason} · {len(batch.events)}")
             if body.barge_in:
                 mark("BARGE_IN")
 
-        def stage_turn():
-            # Simulated tools mutate a private copy. Superseded turns leave no effects.
-            desk, baseline = deepcopy((self.desk, self.baseline))
+        def stage_turn(snapshot: tuple[GroundingDesk, NaiveReActBaselineAgent]):
+            # Simulated tools mutate a thread-private copy. Superseded turns leave no effects.
+            desk, baseline = snapshot
             if wrapping:
                 if desk.ownership not in HUMAN:
                     raise HTTPException(409, "当前会话不在人工处理阶段。")
@@ -238,8 +285,18 @@ class Session:
                 desk.apply_human_wrap_up(note)
                 baseline.apply_human_wrap_up(note)
                 return desk, baseline, {"summary": text}
-            if BUTTON_PREFIX in text and text not in desk.issued:
-                raise HTTPException(409, "该按钮已过期，请使用最新选项。")
+            if BUTTON_PREFIX in text:
+                if text not in desk.issued or not text.startswith(BUTTON_PREFIX):
+                    raise HTTPException(409, "该按钮已过期，请使用最新选项。")
+                try:
+                    parsed_btn = json.loads(text[len(BUTTON_PREFIX) :])
+                except json.JSONDecodeError as exc:
+                    raise HTTPException(400, "无效的按钮载荷。") from exc
+                if not isinstance(parsed_btn, dict) or parsed_btn.get("sid") not in (
+                    None,
+                    desk.env.session_id,
+                ):
+                    raise HTTPException(409, "该按钮不属于当前会话，请使用最新选项。")
             opts = dict(barge_in=body.barge_in, modality=body.modality, is_burst_packet=bool(body.packets))
 
             captured_du: list[DUCompilationResult] = []
@@ -262,13 +319,14 @@ class Session:
 
             naive = baseline.step(text, **opts)
             grounded_payload = grounded.model_dump(mode="json")
-            grounded_payload.update(
-                _encode_turn_wire_metrics(
-                    desk,
-                    grounded,
-                    captured_du[-1] if captured_du else None,
+            if not grounded.suppressed_reply:
+                grounded_payload.update(
+                    _encode_turn_wire_metrics(
+                        desk,
+                        grounded,
+                        captured_du[-1] if captured_du else None,
+                    )
                 )
-            )
             return desk, baseline, {
                 "text": text,
                 "grounded": grounded_payload,
@@ -276,16 +334,38 @@ class Session:
             }
 
         async def prepare():
-            mark("HUMAN_WRAP_UP" if wrapping else "DU_COMPILE")
-            result = await asyncio.to_thread(stage_turn)
-            if not wrapping:
-                mark("GROUNDING_AUDIT")
+            if wrapping:
+                # WrapUp is an authoritative human-seat critical write; enter shielded commit immediately
+                # so concurrent customer messages enqueue behind wrap-up rather than cancelling it.
+                if self.desk.ownership not in HUMAN:
+                    raise HTTPException(409, "当前会话不在人工处理阶段。")
+                return None
+            mark("DU_COMPILE")
+            snapshot = deepcopy((self.desk, self.baseline))
+            result = await asyncio.to_thread(stage_turn, snapshot)
+            mark("GROUNDING_AUDIT")
             return result
 
         async def runner(ctx):
             async def commit(staged):
-                desk, baseline, data = staged
+                if wrapping:
+                    mark("HUMAN_WRAP_UP")
+                    snapshot = deepcopy((self.desk, self.baseline))
+                    desk, baseline, data = await asyncio.to_thread(stage_turn, snapshot)
+                else:
+                    desk, baseline, data = staged
                 env = desk.env
+                suppressed_human_turn = (
+                    not wrapping
+                    and self.desk.ownership in HUMAN
+                    and bool(data.get("grounded", {}).get("suppressed_reply"))
+                )
+                if suppressed_human_turn:
+                    # Respect Storage Fence 1 (HUMAN_ACTIVE / QUEUING_HUMAN): suppressed AI turn
+                    # must never mutate SessionEnvelope or advance state_version in SQLite CAS.
+                    data.update(state=self.desk.env.model_dump(mode="json"), timeline=timeline)
+                    return data
+
                 commands = data.get("grounded", {}).get("commands", [])
                 await self.store.commit_envelope_cas(
                     self.desk.env.state_version, ctx.epoch, env,
@@ -303,14 +383,18 @@ class Session:
 
         # Two consecutive confirmations can refer to distinct prompts (order, then write).
         active = self.desk.env.active_frame
-        key = text
-        if active and active.pending_confirmation and text in {"确认", "确定", "同意"}:
+        key = f"wrap_up:{text}" if wrapping else text
+        if not wrapping and active and active.pending_confirmation and text in {"确认", "确定", "同意"}:
             key = f"{active.pending_confirmation.confirm_id} {text}"
-        submission = await self.control.submit_turn(key, runner)
+        submission = await self.control.submit_turn(
+            key, runner, critical_immediate=wrapping
+        )
         if submission.decision == CollisionDecision.REJECT:
             raise HTTPException(409, submission.reason)
         try:
             return await submission.wait()
+        except (StaleSessionCommitError, StaleEpochError, DuplicateInFlightWriteError) as exc:
+            raise HTTPException(409, str(exc)) from None
         except asyncio.CancelledError:
             if submission.epoch < self.control.active_epoch:
                 raise HTTPException(409, "该轮已被后续消息打断。") from None
@@ -391,6 +475,11 @@ async def fork_session(sid: str, session: LiveSession, body: ForkRequest, reques
     for entry in forked_history:
         if isinstance(entry.get("state"), dict):
             entry["state"]["session_id"] = forked_sid
+        grounded_entry = entry.get("grounded")
+        if isinstance(grounded_entry, dict) and isinstance(grounded_entry.get("buttons"), list):
+            for btn in grounded_entry["buttons"]:
+                if isinstance(btn, dict) and isinstance(btn.get("payload"), str):
+                    btn["payload"] = _rebind_button_token(btn["payload"], forked_sid)
 
     forked = Session(
         forked_sid,

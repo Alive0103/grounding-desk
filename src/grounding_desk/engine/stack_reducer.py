@@ -664,6 +664,8 @@ class StackReducer:
                 return result
 
             if cmd.action == DialogueAction.START_FLOW and cmd.flow_id:
+                if registry.get(cmd.flow_id) is None:
+                    continue
                 has_explicit = (cmd.flow_id in explicit_order_flows) or has_unscoped_order_id
                 try:
                     started = self.push_frame(

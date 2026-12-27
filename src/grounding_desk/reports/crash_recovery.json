@@ -9,8 +9,8 @@
   "unresolved_states": 0,
   "recovered_trials": 100,
   "recovery_rate": 1.0,
-  "mean_recovery_ms": 2.046,
-  "p95_recovery_ms": 3.229,
+  "mean_recovery_ms": 2.072,
+  "p95_recovery_ms": 3.131,
   "per_cut_point": {
     "CUT_1_BEFORE_DISPATCH": {
       "trials": 25,
@@ -22,7 +22,7 @@
       "retried_dispatches": 31,
       "client_retry_count": 0,
       "recovery_rate": 1.0,
-      "mean_recovery_ms": 2.481
+      "mean_recovery_ms": 2.394
     },
     "CUT_2_AFTER_PROVIDER_ACCEPT_BEFORE_RECEIPT_SAVE": {
       "trials": 25,
@@ -34,7 +34,7 @@
       "retried_dispatches": 5,
       "client_retry_count": 0,
       "recovery_rate": 1.0,
-      "mean_recovery_ms": 2.069
+      "mean_recovery_ms": 2.146
     },
     "CUT_3_AFTER_RECEIPT_BEFORE_SESSION_CAS": {
       "trials": 25,
@@ -46,7 +46,7 @@
       "retried_dispatches": 5,
       "client_retry_count": 0,
       "recovery_rate": 1.0,
-      "mean_recovery_ms": 1.95
+      "mean_recovery_ms": 2.017
     },
     "CUT_4_AFTER_SESSION_CAS_BEFORE_REPLY": {
       "trials": 25,
@@ -58,7 +58,7 @@
       "retried_dispatches": 0,
       "client_retry_count": 25,
       "recovery_rate": 1.0,
-      "mean_recovery_ms": 1.683
+      "mean_recovery_ms": 1.732
     }
   }
 }

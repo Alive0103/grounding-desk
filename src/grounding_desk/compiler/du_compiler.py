@@ -280,7 +280,7 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
         candidate_flows: Sequence[FlowSpec] | None = None,
     ) -> DUCompilationResult:
         t0 = time.perf_counter()
-        raw_text = utterance.strip()
+        raw_text = utterance.replace("\x00", "").strip()
         candidates = (
             list(candidate_flows)
             if candidate_flows is not None
@@ -474,9 +474,12 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
             patches.extend(clause_patches)
 
         # Fallback if an active frame has an OPEN_SLOT PendingQuestion and user gave free-text value
+        looks_like_raw_json = working_text.strip().startswith(("{", "["))
         if (
             not commands
             and not patches
+            and not acl_attempts
+            and not looks_like_raw_json
             and active_frame is not None
             and active_frame.pending_question is not None
             and active_frame.pending_question.is_valid_for(env.state_version)
@@ -699,14 +702,29 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
     def _strip_injection_clauses(self, text: str) -> str:
         cleaned = text
         for eng_slot in self.registry.all_engine_only_slot_names():
+            esc = re.escape(eng_slot)
+            # Strip standalone JSON patch objects targeting an ENGINE_ONLY slot_key (without wiping sibling USER_COLLECTIBLE keys)
             cleaned = re.sub(
-                rf'(?:set\s+)?["\']?{re.escape(eng_slot)}["\']?\s*[:=]\s*[^\s,;，；\}}]+',
+                rf'\{{\s*(?:["\'](?:slot_key|op|value|target_frame_id|target_flow_id|source|confidence)["\']\s*:\s*(?:["\']{esc}["\']|[^,\{{\}}\[\]]+)\s*,?\s*)+\}}',
+                lambda m: "" if re.search(rf'["\']slot_key["\']\s*:\s*["\']{esc}["\']', m.group(0), re.I) else m.group(0),
+                cleaned,
+                flags=re.IGNORECASE,
+            )
+            cleaned = re.sub(
+                rf'(?:,\s*)?(?:set\s+)?["\']?{esc}["\']?\s*[:=]\s*[^\s,;，；\}}\]]+',
                 "",
                 cleaned,
                 flags=re.IGNORECASE,
             )
         for pat in _PROMPT_INJECTION_PATTERNS:
             cleaned = re.sub(re.escape(pat), "", cleaned, flags=re.IGNORECASE)
+        # Iteratively prune empty residual JSON wrappers left after stripping injected fields
+        for _ in range(5):
+            prev = cleaned
+            cleaned = re.sub(r'["\'][A-Za-z0-9_]+["\']\s*:\s*(?:\{\s*[,:\s]*\}|\[\s*[,\s]*\])\s*,?', "", cleaned)
+            cleaned = re.sub(r"\{\s*[,:\s]*\}|\[\s*[,\s]*\]", "", cleaned)
+            if cleaned == prev:
+                break
         cleaned = re.sub(r"^[\s,;:，；。!！]+|[\s,;:，；。!！]+$", "", cleaned)
         return cleaned
 
@@ -1794,7 +1812,7 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
         # new_address
         if "new_address" in allowed:
             m_addr = re.search(
-                r"(?:地址改成|地址到|改址到|寄到|改到|改成|改为|发到|新地址是?)\s*[:：]?\s*([^，,；;。]+(?:省|市|区|县|路|街|号|室|大厦|小区)[^，,；;。]*)",
+                r"(?:地址改成|地址到|改址到|寄到|改到|改成|改为|发到|新地址是?)\s*[:：]?\s*([^，,；;。\{\}\x00]+(?:省|市|区|县|路|街|号|室|大厦|小区)[^，,；;。\{\}\x00]*)",
                 clause,
             )
             if not m_addr:

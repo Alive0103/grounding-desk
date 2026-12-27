@@ -240,11 +240,16 @@ class GroundingDesk:
         Strictly requires an explicit `WRITE_APPROVALS` token or issued `CONFIRM_ACTION` button
         payload. Weak backchannels (`"嗯"`, `"好"`, `"可以"`) or unquoted frames are rejected.
         """
-        text = approval_utterance.strip()
+        text = approval_utterance.strip().replace("\x00", "")
+        btn_payload = (
+            json.loads(text[len(BUTTON_PREFIX) :])
+            if text.startswith(BUTTON_PREFIX) and text in self.issued
+            else {}
+        )
         is_explicit_consent = text.rstrip("。！!") in WRITE_APPROVALS or (
-            text.startswith(BUTTON_PREFIX)
-            and text in self.issued
-            and json.loads(text[len(BUTTON_PREFIX) :]).get("action") == "CONFIRM_ACTION"
+            bool(btn_payload)
+            and btn_payload.get("sid") in (None, self.env.session_id)
+            and btn_payload.get("action") == "CONFIRM_ACTION"
         )
         if not is_explicit_consent:
             raise ValueError("In-flight write requires explicit WRITE_APPROVALS or issued CONFIRM_ACTION button.")
@@ -339,20 +344,28 @@ class GroundingDesk:
 
     def _resolve(self, text: str, du: DUCompilationResult, version: int) -> Action:
         env = self.env
-        escalation = self.handoff.evaluate_rules(env, user_utterance=text, du_result=du)
-        if escalation.should_escalate:
-            return Action(escalation_code=escalation.escalation_code)
-        if re.search(r"(?:专员|人工).*(?:单号|编号)", text):
+        if re.search(r"(?:专员|人工).*(?:单号|编号)", text) and not re.search(
+            r"转人工|转接|找人工|找真人", text
+        ):
             for r in reversed(self.ledger.receipts):
                 if r.tool_name == "crm_human_wrap_up_writeback" and r.entity_refs:
                     return Action("专员核实的单据为 " + "、".join(r.entity_refs) + "。", [r])
+        escalation = self.handoff.evaluate_rules(env, user_utterance=text, du_result=du)
+        if escalation.should_escalate:
+            return Action(escalation_code=escalation.escalation_code)
         actions = {c.action for c in du.commands}
         if DialogueAction.CONFIRM_ACTION in actions:
             frame = env.active_frame
             pc = frame and frame.pending_confirmation
+            btn_payload = (
+                json.loads(text[len(BUTTON_PREFIX):])
+                if text.startswith(BUTTON_PREFIX) and text in self.issued
+                else {}
+            )
             consent = text.rstrip("。！!") in WRITE_APPROVALS or (
-                text.startswith(BUTTON_PREFIX) and text in self.issued
-                and json.loads(text[len(BUTTON_PREFIX):]).get("action") == "CONFIRM_ACTION"
+                bool(btn_payload)
+                and btn_payload.get("sid") in (None, env.session_id)
+                and btn_payload.get("action") == "CONFIRM_ACTION"
             )
             if (not pc or pc.bound_state_version != env.state_version or not consent
                     or len(du.commands) != 1 or du.patches):
@@ -415,7 +428,7 @@ class GroundingDesk:
                                               frame.positive_slot_values(), action.reply)
             action.buttons = [
                 {"label": label, "payload": BUTTON_PREFIX + json.dumps({
-                    "action": cmd, "frame_id": frame.frame_id, "confirm_id": pending.confirm_id,
+                    "sid": env.session_id, "action": cmd, "frame_id": frame.frame_id, "confirm_id": pending.confirm_id,
                 })}
                 for label, cmd in (("确认提交", "CONFIRM_ACTION"), ("暂不提交", "REJECT_CONFIRM"))
             ]
@@ -556,13 +569,20 @@ class GroundingDesk:
         _ = (expected_eou_bypass_0ms, attachment_uri)
         start = time.perf_counter()
         env = self.env
-        text = user_utterance.strip()
+        text = user_utterance.replace("\x00", "").strip()
         if self.ownership in HUMAN or (duplicate_spam_count > 1 and any(
             m.get("role") == "user" and m["content"] == text for m in self.history[-2:]
         )):
             return TurnResult(turn_index=env.turn_index, ownership=self.ownership, suppressed_reply=True)
-        if BUTTON_PREFIX in text and text not in self.issued:
-            raise ValueError("该按钮不属于当前轮次，请使用最新选项。")
+        if BUTTON_PREFIX in text:
+            if text not in self.issued or not text.startswith(BUTTON_PREFIX):
+                raise ValueError("该按钮不属于当前轮次，请使用最新选项。")
+            try:
+                parsed_btn = json.loads(text[len(BUTTON_PREFIX):])
+            except json.JSONDecodeError as exc:
+                raise ValueError("无效的按钮载荷。") from exc
+            if not isinstance(parsed_btn, dict) or parsed_btn.get("sid") not in (None, env.session_id):
+                raise ValueError("该按钮不属于当前会话，请使用最新选项。")
 
         extra_audit_codes: list[str] = []
         shielded_receipts: list[ToolReceipt] = []

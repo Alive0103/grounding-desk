@@ -190,6 +190,7 @@ class _QueuedTurnRequest:
     user_message: str
     turn_runner: Callable[[TurnExecutionContext], Awaitable[Any]]
     completion_future: asyncio.Future[Any]
+    critical_immediate: bool = False
 
 
 class SessionTurnCoordinator:
@@ -250,6 +251,8 @@ class SessionTurnCoordinator:
         self,
         user_message: str,
         turn_runner: Callable[[TurnExecutionContext], Awaitable[Any]],
+        *,
+        critical_immediate: bool = False,
     ) -> TurnSubmissionResult:
         """Submit an inbound aggregated user turn under stage-aware collision governance."""
         now_mono = time.monotonic()
@@ -295,6 +298,7 @@ class SessionTurnCoordinator:
                     user_message=user_message,
                     turn_runner=turn_runner,
                     completion_future=fut,
+                    critical_immediate=critical_immediate,
                 )
             )
             if self._queue_worker_task is None or self._queue_worker_task.done():
@@ -339,7 +343,12 @@ class SessionTurnCoordinator:
 
             # Step B: ONLY AFTER Step A is sealed, append the new interrupting User message!
             self.history.append({"role": "user", "content": user_message})
-            task = self._launch_turn_task(new_epoch, user_message, turn_runner)
+            task = self._launch_turn_task(
+                new_epoch,
+                user_message,
+                turn_runner,
+                critical_immediate=critical_immediate,
+            )
             return TurnSubmissionResult(
                 decision=CollisionDecision.INTERRUPT,
                 epoch=new_epoch,
@@ -354,7 +363,12 @@ class SessionTurnCoordinator:
         self.delivered_stream_chunks.clear()
         sanitize_dangling_tool_calls(self.history)
         self.history.append({"role": "user", "content": user_message})
-        task = self._launch_turn_task(new_epoch, user_message, turn_runner)
+        task = self._launch_turn_task(
+            new_epoch,
+            user_message,
+            turn_runner,
+            critical_immediate=critical_immediate,
+        )
         return TurnSubmissionResult(
             decision=CollisionDecision.ACCEPT,
             epoch=new_epoch,
@@ -466,15 +480,21 @@ class SessionTurnCoordinator:
         epoch: int,
         user_message: str,
         turn_runner: Callable[[TurnExecutionContext], Awaitable[Any]],
+        *,
+        critical_immediate: bool = False,
     ) -> asyncio.Task[Any]:
         ctx = TurnExecutionContext(
             coordinator=self,
             epoch=epoch,
             user_message=user_message,
         )
+        if critical_immediate:
+            self._acquire_critical_lock()
+            self.current_stage = TurnStage.CRITICAL_WRITE
 
         async def _wrapped() -> Any:
-            self.current_stage = TurnStage.DU_COMPILING
+            if not critical_immediate:
+                self.current_stage = TurnStage.DU_COMPILING
             self._active_user_norm = " ".join(user_message.strip().split())
             try:
                 result = await turn_runner(ctx)
@@ -484,6 +504,8 @@ class SessionTurnCoordinator:
                     self.history.append({"role": "assistant", "content": full_reply})
                 return result
             finally:
+                if critical_immediate:
+                    self._release_critical_lock()
                 if self.active_epoch == epoch:
                     self.current_stage = TurnStage.IDLE
                     self._active_user_norm = None
@@ -507,11 +529,19 @@ class SessionTurnCoordinator:
             self.delivered_stream_chunks.clear()
             sanitize_dangling_tool_calls(self.history)
             self.history.append({"role": "user", "content": req.user_message})
-            task = self._launch_turn_task(new_epoch, req.user_message, req.turn_runner)
+            task = self._launch_turn_task(
+                new_epoch,
+                req.user_message,
+                req.turn_runner,
+                critical_immediate=req.critical_immediate,
+            )
             try:
                 outcome = await task
                 if not req.completion_future.done():
                     req.completion_future.set_result(outcome)
-            except BaseException as exc:
+            except asyncio.CancelledError:
+                if not req.completion_future.done():
+                    req.completion_future.cancel()
+            except Exception as exc:
                 if not req.completion_future.done():
                     req.completion_future.set_exception(exc)

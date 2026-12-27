@@ -806,6 +806,80 @@ def _parse_patch_statement(
     )
 
 
+def _split_wire_statements(text: str) -> list[str]:
+    """Split a wire string into top-level statements by `;` or newline outside quotes/parens/brackets.
+
+    Preserves raw unescaped newlines INSIDE double quotes so `_parse_json_string_exact` rejects
+    unescaped RFC-8259 control characters instead of mutating string contents, while cleanly
+    accepting multi-line wire blocks and optional trailing semicolons at line ends.
+    """
+    parts: list[str] = []
+    buf: list[str] = []
+    in_quotes = False
+    escape = False
+    paren_depth = 0
+    bracket_depth = 0
+
+    for idx, ch in enumerate(text):
+        if in_quotes:
+            buf.append(ch)
+            if escape:
+                escape = False
+            elif ch == "\\":
+                escape = True
+            elif ch == '"':
+                in_quotes = False
+            continue
+
+        if ch == '"':
+            in_quotes = True
+            buf.append(ch)
+        elif ch == "(":
+            paren_depth += 1
+            buf.append(ch)
+        elif ch == ")":
+            paren_depth -= 1
+            if paren_depth < 0:
+                raise CompactDSLSyntaxError(f"Unbalanced ')' at index {idx} in {text!r}")
+            buf.append(ch)
+        elif ch == "[":
+            bracket_depth += 1
+            buf.append(ch)
+        elif ch == "]":
+            bracket_depth -= 1
+            if bracket_depth < 0:
+                raise CompactDSLSyntaxError(f"Unbalanced ']' at index {idx} in {text!r}")
+            buf.append(ch)
+        elif ch in (";", "\n", "\r") and paren_depth == 0 and bracket_depth == 0:
+            part = "".join(buf).strip()
+            buf.clear()
+            if part:
+                parts.append(part)
+            elif ch == ";":
+                # Reject consecutive `;;` or leading `;` while allowing optional trailing `;` before newline/EOF
+                rem = text[idx + 1 :].lstrip(" \t")
+                if not parts or (rem and rem[0] not in ("\n", "\r")):
+                    raise CompactDSLSyntaxError(
+                        f"Empty segment around delimiter ';' at index {idx} in {text!r}"
+                    )
+        else:
+            buf.append(ch)
+
+    if in_quotes:
+        raise CompactDSLSyntaxError(f"Unterminated double quote in {text!r}")
+    if paren_depth != 0:
+        raise CompactDSLSyntaxError(f"Unclosed '(' in {text!r}")
+    if bracket_depth != 0:
+        raise CompactDSLSyntaxError(f"Unclosed '[' in {text!r}")
+
+    tail = "".join(buf).strip()
+    if tail:
+        parts.append(tail)
+    if not parts:
+        raise CompactDSLSyntaxError("Wire string contains only delimiters.")
+    return parts
+
+
 def decode_compact_dsl(
     wire: str,
     registry: FlowRegistry | None = None,
@@ -827,18 +901,7 @@ def decode_compact_dsl(
     active_registry = registry if registry is not None else _DEFAULT_REGISTRY
     known_flow_ids = frozenset(active_registry.all_flow_ids())
 
-    # Allow multi-line wire blocks as equivalent to semicolon-delimited statements
-    normalized_lines = "; ".join(
-        line.strip().rstrip(";").strip()
-        for line in cleaned.splitlines()
-        if line.strip() and line.strip() != ";"
-    )
-    if cleaned.endswith(";"):
-        normalized_lines = cleaned[:-1].strip()
-    if not normalized_lines:
-        raise CompactDSLSyntaxError("Wire string contains only delimiters.")
-
-    raw_statements = _split_top_level(normalized_lines, ";")
+    raw_statements = _split_wire_statements(cleaned)
 
     arq: ARQCheckpoint | None = None
     commands: list[DialogueCommand] = []
@@ -856,7 +919,15 @@ def decode_compact_dsl(
                 raise CompactDSLSyntaxError(
                     f"Command {stmt!r} must appear before SlotPatch statements."
                 )
-            commands.append(_parse_command_statement(stmt))
+            cmd = _parse_command_statement(stmt)
+            if cmd.action == DialogueAction.START_FLOW:
+                if not cmd.flow_id:
+                    raise CompactDSLSyntaxError(f"START_FLOW requires a flow_id in {stmt!r}")
+                if enforce_acl and cmd.flow_id not in known_flow_ids:
+                    raise CompactDSLSyntaxError(
+                        f"Unknown flow_id {cmd.flow_id!r} in START_FLOW command: {stmt!r}"
+                    )
+            commands.append(cmd)
         else:
             patch_stmts.append(stmt)
 
@@ -1019,19 +1090,20 @@ def build_compact_ebnf_grammar(
         [
             f"escalation_code ::= {esc_alts}",
             "",
-            'slot_patch ::= ("@" patch_target " ")? (valued_patch | clear_or_confirm_patch)',
+            'slot_patch ::= ("@" patch_target " ")? (valued_patch | clear_or_confirm_patch) patch_meta?',
             "patch_target ::= " + " | ".join(target_variants),
             'valued_patch ::= ("SET" | "CORRECT" | "EXCLUDE" | "FAIL_REM" | "CONFIRM") ":" ('
             + valued_assignment_rule
             + ")",
             'clear_or_confirm_patch ::= ("CLEAR" | "CONFIRM") ":" slot_key',
+            'patch_meta ::= "{" (("src=" ("PREFILL" | "BTN" | "USER" | "MODEL")) ("," "conf=" float_lit)? | ("conf=" float_lit)) "}"',
             f"slot_key ::= {slot_alts}",
             "patch_value ::= string_lit | int_lit | float_lit | bool_lit | string_list",
             'string_list ::= "[" (string_lit ("," string_lit)*)? "]"',
             'bool_lit ::= "true" | "false"',
             'int_lit ::= "-"? ("0" | [1-9] [0-9]*)',
             'float_lit ::= int_lit "." [0-9]+',
-            'string_lit ::= "\\"" ([^"\\\\\\x00-\\x1F] | "\\\\" ["\\\\/bfnrt])* "\\""',
+            'string_lit ::= "\\"" ([^"\\\\\\x00-\\x1F] | "\\\\" (["\\\\/bfnrt] | "u" [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F]))* "\\""',
             "ident ::= [A-Za-z_] [A-Za-z0-9_.-]*",
         ]
     )
@@ -1117,7 +1189,8 @@ def build_compact_regex_grammar(
         slot_union = "|".join(re.escape(s) for s in user_slots)
         valued_re = rf"(?:SET|CORRECT|EXCLUDE|FAIL_REM|CONFIRM):(?:{'|'.join(slot_assign_alts)})"
         bare_re = rf"(?:CLEAR|CONFIRM):(?:{slot_union})"
-        patch_re = rf"{target_prefix_re}(?:{valued_re}|{bare_re})"
+        meta_re = r"(?:\{(?:src=(?:PREFILL|BTN|USER|MODEL)(?:,conf=(?:0(?:\.\d+)?|1(?:\.0+)?))?|conf=(?:0(?:\.\d+)?|1(?:\.0+)?))\})?"
+        patch_re = rf"{target_prefix_re}(?:{valued_re}|{bare_re}){meta_re}"
         body_re = rf"(?:{cmd_re}(?:; {cmd_re})*(?:; {patch_re})*|{patch_re}(?:; {patch_re})*)"
     else:
         body_re = rf"(?:{cmd_re}(?:; {cmd_re})*)"

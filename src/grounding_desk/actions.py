@@ -118,7 +118,7 @@ class _Turn:
             }[key]
             question.options[-1].display_label = "以上都不是"
         self.action.reply = question.prompt_text
-        target = {"frame_id": frame.frame_id, "question_id": question.question_id}
+        target = {"sid": self.env.session_id, "frame_id": frame.frame_id, "question_id": question.question_id}
 
         def button(label, **fields):
             payload = BUTTON_PREFIX + json.dumps({**target, **fields})

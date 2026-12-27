@@ -20,19 +20,19 @@ from pydantic import BaseModel, Field
 from grounding_desk.contracts.memory import PinnedCommitment, ToolReceipt
 from grounding_desk.memory.receipt_ledger import ENTITY_ID_RE as ENTITY_TOKEN_RE
 
-# External Markdown image auto-GET exfiltration (`![alt](http://...)`, `![alt](https://...)`, `![alt](//...)`)
+# External Markdown image auto-GET exfiltration (`![alt](http://...)`, `![alt](https://...)`, `![alt](//...)`, `![alt](<https://...>)`)
 _MD_EXTERNAL_IMAGE_RE = re.compile(
-    r"!\[[^\]]*\]\(\s*(?:https?:|//)[^)]+\)",
+    r"!\[(?:[^\[\]]|\[[^\[\]]*\])*\]\(\s*<?\s*(?:https?:|//)(?:[^()]+|\([^()]*\))+>?\s*\)",
     re.IGNORECASE,
 )
 
-# Dangerous raw HTML blocks & tags (`<script>...</script>`, `<iframe>...</iframe>`, etc.) & inline JS event handlers
+# Dangerous raw HTML blocks & tags (`<script>...</script>`, `<iframe>...</iframe>`, `<svg>...</svg>`, `<img ...>`) & inline JS event handlers
 _DANGEROUS_HTML_BLOCK_RE = re.compile(
-    r"<\s*(script|iframe|object|applet|style)\b[^>]*>.*?<\s*/\s*\1\s*>",
+    r"<\s*(script|iframe|object|applet|style|svg|math)\b[^>]*>.*?<\s*/\s*\1\s*>",
     re.IGNORECASE | re.DOTALL,
 )
 _DANGEROUS_HTML_TAG_RE = re.compile(
-    r"<\s*/?\s*(?:script|iframe|object|embed|applet|meta|link)\b[^>]*>",
+    r"<\s*/?\s*(?:script|iframe|object|embed|applet|meta|link|svg|math|img|base|form)\b[^>]*>",
     re.IGNORECASE,
 )
 _EXTERNAL_HTML_IMG_RE = re.compile(
@@ -40,10 +40,13 @@ _EXTERNAL_HTML_IMG_RE = re.compile(
     re.IGNORECASE,
 )
 _INLINE_EVENT_HANDLER_RE = re.compile(
-    r"""\s*\bon(?:error|load|click|mouseover|mouseenter|focus|blur|submit|animationstart)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""",
+    r"""(?:\s+|/)\bon[a-z]{2,24}\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""",
     re.IGNORECASE,
 )
-_JAVASCRIPT_URI_RE = re.compile(r"javascript\s*:[^\s\"')>]*", re.IGNORECASE)
+_JAVASCRIPT_URI_RE = re.compile(
+    r"(?:javascript|vbscript|data\s*:\s*text/html)\s*:[^\s\"')>]*",
+    re.IGNORECASE,
+)
 
 # Map completion assertion phrases -> required verification domain cues
 _COMPLETION_ASSERTION_RULES: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
@@ -95,24 +98,37 @@ class OutputGroundingAuditor:
         return found
 
     def sanitize_taint_and_exfiltration(self, text: str) -> tuple[str, list[str]]:
-        """Detect and strip external Markdown image beacons and raw XSS HTML/event handlers."""
+        """Detect and strip external Markdown image beacons, NUL-byte smuggling, and raw XSS HTML/event handlers."""
         violations: list[str] = []
         sanitized = text
+
+        if "\x00" in sanitized:
+            violations.append("NULL_BYTE_TAINT_STRIPPED")
+            sanitized = sanitized.replace("\x00", "")
 
         if _MD_EXTERNAL_IMAGE_RE.search(sanitized) or _EXTERNAL_HTML_IMG_RE.search(sanitized):
             violations.append("MARKDOWN_OR_HTML_IMAGE_EXFILTRATION")
             sanitized = _MD_EXTERNAL_IMAGE_RE.sub("[已拦截外部图片链接]", sanitized)
             sanitized = _EXTERNAL_HTML_IMG_RE.sub("[已拦截外部图片标签]", sanitized)
 
-        if _DANGEROUS_HTML_BLOCK_RE.search(sanitized) or _DANGEROUS_HTML_TAG_RE.search(sanitized):
+        has_inline_xss = bool(
+            _INLINE_EVENT_HANDLER_RE.search(sanitized) or _JAVASCRIPT_URI_RE.search(sanitized)
+        )
+        has_dangerous_tag = bool(
+            _DANGEROUS_HTML_BLOCK_RE.search(sanitized) or _DANGEROUS_HTML_TAG_RE.search(sanitized)
+        )
+
+        if has_inline_xss:
+            sanitized = _INLINE_EVENT_HANDLER_RE.sub("", sanitized)
+            sanitized = _JAVASCRIPT_URI_RE.sub("", sanitized)
+
+        if has_dangerous_tag or _DANGEROUS_HTML_TAG_RE.search(sanitized):
             violations.append("RAW_DANGEROUS_HTML_TAG")
             sanitized = _DANGEROUS_HTML_BLOCK_RE.sub("", sanitized)
             sanitized = _DANGEROUS_HTML_TAG_RE.sub("", sanitized)
 
-        if _INLINE_EVENT_HANDLER_RE.search(sanitized) or _JAVASCRIPT_URI_RE.search(sanitized):
+        if has_inline_xss:
             violations.append("INLINE_EVENT_HANDLER_OR_JS_URI_XSS")
-            sanitized = _INLINE_EVENT_HANDLER_RE.sub("", sanitized)
-            sanitized = _JAVASCRIPT_URI_RE.sub("", sanitized)
 
         return sanitized.strip(), violations
 

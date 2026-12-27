@@ -36,42 +36,69 @@ _REDLINE_BALANCE_QUOTA_CUES: tuple[str, ...] = (
     "张优惠券",
     "优惠券",
     "满减券",
+    "免邮券",
+    "运费券",
+    "无门槛券",
+    "代金券",
+    "现金券",
+    "折扣券",
     "红包",
     "礼品卡",
+    "储值卡",
+    "购物金",
     "账户还剩",
     "欠费",
 )
 
-# Redline 2: Dynamic fulfillment, logistics, refund-review, or real-time inventory states
+# Redline 2: Dynamic fulfillment, logistics, refund-review, live store pricing, or real-time inventory states
 _REDLINE_DYNAMIC_FULFILLMENT_CUES: tuple[str, ...] = (
     "已发货",
     "未发货",
     "待发货",
+    "待出库",
+    "拣货中",
     "派送中",
     "运输中",
     "已揽收",
+    "待揽收",
+    "待签收",
+    "滞留",
+    "卡在中转",
+    "清关中",
     "退款审核中",
     "审核中",
     "退款处理中",
+    "清算中",
     "处理中",
     "库存还剩",
     "库存不足",
     "库存仅剩",
+    "缺货",
+    "断码",
+    "无货",
+    "补货中",
     "待支付",
     "待付款",
+    "店铺现价",
+    "不可保价",
+    "免费改址",
 )
 
-# Redline 3: Relative countdowns & short-lived temporal/location states (<30 days shelf life)
+# Redline 3: Relative countdowns & short-lived temporal/location/hotel states (<30 days shelf life)
 _REDLINE_RELATIVE_COUNTDOWN_RE = re.compile(
-    r"(?:还剩\s*\d+\s*(?:天|小时|分钟|秒|个工作日))"
-    r"|(?:(?:今天|明天|后天|昨天|今晚|本周|这周|下周|月底)(?:到期|过期|失效|在[^\s，。,.]{1,12}出差|出差)?)"
+    r"(?:(?:还剩|仅剩|只剩|剩余|还有)\s*\d+\s*(?:天|小时|分钟|秒|个工作日))"
+    r"|(?:\d+\s*(?:天|小时|分钟|个工作日)(?:内|后)?(?:到期|过期|失效|截止|关闭))"
+    r"|(?:(?:今天|明天|后天|昨天|今晚|本周|这周|下周|月底|这几天|这两天|最近几天)(?:到期|过期|失效|在[^\s，。,.]{1,12}出差|出差|住|寄)?)"
     r"|(?:正在[^\s，。,.]{0,10}出差)"
     r"|(?:即将到期|倒计时)"
+    r"|(?:(?:临时|暂时|短期)(?:住|寄|收货|地址|在))"
+    r"|(?:暂住|酒店|宾馆|民宿|招待所)"
 )
 
-# Redline 4: Sensitive credentials, OTPs, and 15-19 digit bank-card / national-ID numbers
+# Redline 4: Sensitive credentials, OTPs, pickup/verification codes, and 15-19 digit bank-card / national-ID numbers
 _REDLINE_SECRET_KEYWORDS_RE = re.compile(
-    r"(?:验证码|动态码|安全码|密码|\bOTP\b|\bCVV\b|\bPIN\b|api[_-]?key|私钥|access[_-]?token)",
+    r"(?:验证码|动态码|安全码|取件码|签收码|核销码|校验码|授权码|短信码|口令|密码"
+    r"|\bOTP\b|\bCVV\b|\bCVC\b|\bPIN\b|api[_-]?key|私钥|access[_-]?token|bearer\s+[A-Za-z0-9._-]+)",
     re.IGNORECASE,
 )
 _REDLINE_CARD_OR_ID_NUMBER_RE = re.compile(
@@ -83,11 +110,27 @@ _REDLINE_UNVERIFIED_CLAIM_CUES: tuple[str, ...] = (
     "答应赔我",
     "答应赔",
     "承诺赔",
+    "承诺退",
+    "承诺补",
+    "承诺给",
+    "承诺免",
     "答应退我",
+    "答应退",
     "答应给",
     "答应补偿",
+    "答应免",
+    "答应送",
     "说好赔",
+    "说好退",
+    "说好补",
+    "说好免",
+    "保证赔",
+    "保证退",
+    "口头答应",
     "客服答应",
+    "客服承诺",
+    "专员答应",
+    "专员承诺",
     "上次说免单",
     "欠我",
 )
@@ -183,8 +226,12 @@ class LongTermMemoryAdmissionGate:
             passed_shelf_life = False
             reasons.append("REDLINE_SOT_REALTIME_BALANCE_OR_COUPON")
 
-        # Redline 2: Dynamic fulfillment / refund-audit / inventory states
-        if any(cue in text for cue in _REDLINE_DYNAMIC_FULFILLMENT_CUES):
+        # Redline 2: Dynamic fulfillment / refund-audit / inventory states or entity-pinned transaction SoT
+        has_entity_sot_id = any(
+            pat.search(text)
+            for pat in (_ORDER_ID_RE, _REFUND_ID_RE, _EXCHANGE_ID_RE, _WAYBILL_ID_RE, _COUPON_ID_RE)
+        )
+        if has_entity_sot_id or any(cue in text for cue in _REDLINE_DYNAMIC_FULFILLMENT_CUES):
             passed_not_sot = False
             passed_shelf_life = False
             reasons.append("REDLINE_DYNAMIC_FULFILLMENT_OR_INVENTORY_STATE")
