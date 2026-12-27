@@ -1,0 +1,640 @@
+{
+  "status": "已完成",
+  "model": "Qwen2.5-3B-Instruct · LoRA",
+  "gpu": "Tesla T4",
+  "examples": 1200,
+  "steps": 75,
+  "loss": [
+    1.6058446168899536,
+    1.4247113466262817,
+    1.4768706560134888,
+    1.7229502201080322,
+    1.3796343803405762,
+    1.3391265869140625,
+    1.2941476106643677,
+    1.1431628465652466,
+    0.9457324147224426,
+    0.8374658823013306,
+    0.8809919357299805,
+    0.7661933302879333,
+    0.6276699304580688,
+    0.4994819164276123,
+    0.39939382672309875,
+    0.32552963495254517,
+    0.3217010200023651,
+    0.22568075358867645,
+    0.2211097776889801,
+    0.13758613169193268,
+    0.12627491354942322,
+    0.08865569531917572,
+    0.0636027604341507,
+    0.0704561397433281,
+    0.0856461375951767,
+    0.033829398453235626,
+    0.04736525937914848,
+    0.03791755065321922,
+    0.043933965265750885,
+    0.052381500601768494,
+    0.02293374389410019,
+    0.0322168730199337,
+    0.014871036633849144,
+    0.02069464512169361,
+    0.019805902615189552,
+    0.015610446222126484,
+    0.01216886006295681,
+    0.01608574576675892,
+    0.009206931106746197,
+    0.00873052328824997,
+    0.006026339717209339,
+    0.009033607318997383,
+    0.006972873583436012,
+    0.004266868345439434,
+    0.004535582847893238,
+    0.009744611568748951,
+    0.004363432992249727,
+    0.006762874312698841,
+    0.006897713523358107,
+    0.004619078245013952,
+    0.008509650826454163,
+    0.003696506842970848,
+    0.003919481299817562,
+    0.0035131187178194523,
+    0.003258624579757452,
+    0.002757718786597252,
+    0.0022348188795149326,
+    0.0031839264556765556,
+    0.0026874453760683537,
+    0.0022578940261155367,
+    0.0028510545380413532,
+    0.0026197347324341536,
+    0.0021011100616306067,
+    0.0030276495963335037,
+    0.0030875049997121096,
+    0.002079156693071127,
+    0.002859351458027959,
+    0.002185945864766836,
+    0.0020053358748555183,
+    0.0023302300833165646,
+    0.0020538191311061382,
+    0.003074297681450844,
+    0.002104027895256877,
+    0.0019077560864388943,
+    0.002923365216702223
+  ],
+  "metrics": {
+    "samples": 20,
+    "base_parsed": 0.0,
+    "base_ast_exact": 0.0,
+    "base_ast_f1": 0.0,
+    "base_arq_exact": 0.0,
+    "base_p50_ms": 3885.148,
+    "base_p95_ms": 10849.367,
+    "base_p99_ms": 11575.637,
+    "lora_parsed": 0.95,
+    "lora_ast_exact": 0.85,
+    "lora_ast_f1": 0.86667,
+    "lora_arq_exact": 0.95,
+    "lora_p50_ms": 11890.099,
+    "lora_p95_ms": 13909.107,
+    "lora_p99_ms": 15274.228
+  },
+  "dtype": "float16",
+  "examples_scored": [
+    {
+      "row_id": 1,
+      "input": "麻烦帮我核对一下，前面的退货安排今天下午上门取件",
+      "target": "{\"arq\":{\"active_guidelines_matched\":[\"G04_RETURN_REFUND_PREVIEW_BEFORE_WRITE\",\"G13_2PC_TRANSACTIONAL_CONFIRMATION_LOCK\",\"G07_ADDRESS_MODIFICATION_SHIPMENT_GUARD\",\"G05_QUALITY_DEFECT_EVIDENCE_CHECK\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"FOCUS_FRAME\",\"target_frame_id\":\"frm_ed5e63\"}],\"patches\":[{\"target_frame_id\":\"frm_ed5e63\",\"slot_key\":\"return_method\",\"op\":\"SET\",\"value\":\"pickup\",\"evidence_span\":\"上门取件\"},{\"target_frame_id\":\"frm_ed5e63\",\"slot_key\":\"pickup_time_window\",\"op\":\"SET\",\"value\":\"今天下午\",\"evidence_span\":\"今天下午\"}]}",
+      "base": {
+        "group": "context",
+        "text": "好的，请确认以下信息：\n- **订单号**: 请提供订单号以便我们进行核对。\n- **退货原因**: 请明确退货的原因。\n- **退货方式**: 请选择“上门取件”作为退货方式。\n\n请补充这些信息后，我们可以继续安排今天的上门取件服务。",
+        "generated_tokens": 65,
+        "latency_ms": 3171.072,
+        "parsed": false,
+        "ast_exact": false,
+        "ast_f1": 0.0,
+        "arq_exact": false
+      },
+      "lora": {
+        "group": "context",
+        "text": "{\"arq\":{\"active_guidelines_matched\":[\"G04_RETURN_REFUND_PREVIEW_BEFORE_WRITE\",\"G13_2PC_TRANSACTIONAL_CONFIRMATION_LOCK\",\"G07_ADDRESS_MODIFICATION_SHIPMENT_GUARD\",\"G05_QUALITY_DEFECT_EVIDENCE_CHECK\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"CONTINUE_FLOW\",\"target_frame_id\":\"frm_a9a834\"}],\"patches\":[{\"target_frame_id\":\"frm_a9a834\",\"slot_key\":\"return_method\",\"op\":\"SET\",\"value\":\"pickup\",\"evidence_span\":\"上门取件\"},{\"target_frame_id\":\"frm_a9a834\",\"slot_key\":\"pickup_time_window\",\"op\":\"SET\",\"value\":\"今天下午\",\"evidence_span\":\"今天下午\"}]}",
+        "generated_tokens": 195,
+        "latency_ms": 13280.131,
+        "parsed": true,
+        "ast_exact": false,
+        "ast_f1": 0.0,
+        "arq_exact": true
+      }
+    },
+    {
+      "row_id": 2,
+      "input": "麻烦帮我核对一下，ORD-290770X 收货电话尾号改成7019",
+      "target": "{\"arq\":{\"active_guidelines_matched\":[\"G07_ADDRESS_MODIFICATION_SHIPMENT_GUARD\",\"G01_EXPLICIT_HUMAN_IMMEDIATE\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"START_FLOW\",\"flow_id\":\"modify_shipping_address\"}],\"patches\":[{\"target_flow_id\":\"modify_shipping_address\",\"slot_key\":\"order_id\",\"op\":\"SET\",\"value\":\"ORD-290770X\",\"evidence_span\":\"ORD-290770X\"},{\"target_flow_id\":\"modify_shipping_address\",\"slot_key\":\"new_phone_tail\",\"op\":\"SET\",\"value\":\"7019\",\"evidence_span\":\"电话尾号改成7019\"}]}",
+      "base": {
+        "group": "request",
+        "text": "根据您的请求，我将为您处理收货电话尾号的修改。请确认以下信息：\n\n- 订单号: ORD-290770X\n- 新的收货电话尾号: 7019\n\n我会检查当前的仓储状态，确保在满足条件的情况下进行修改。\n\n请问您是否同意上述信息？如果没有问题，请继续下一步。如果有任何需要调整的地方，请告诉我。",
+        "generated_tokens": 88,
+        "latency_ms": 4068.143,
+        "parsed": false,
+        "ast_exact": false,
+        "ast_f1": 0.0,
+        "arq_exact": false
+      },
+      "lora": {
+        "group": "request",
+        "text": "{\"arq\":{\"active_guidelines_matched\":[\"G07_ADDRESS_MODIFICATION_SHIPMENT_GUARD\",\"G01_EXPLICIT_HUMAN_IMMEDIATE\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"START_FLOW\",\"flow_id\":\"modify_shipping_address\"}],\"patches\":[{\"target_flow_id\":\"modify_shipping_address\",\"slot_key\":\"order_id\",\"op\":\"SET\",\"value\":\"ORD-290770X\",\"evidence_span\":\"ORD-290770X\"},{\"target_flow_id\":\"modify_shipping_address\",\"slot_key\":\"new_phone_tail\",\"op\":\"SET\",\"value\":\"7019\",\"evidence_span\":\"电话尾号改成7019\"}]}",
+        "generated_tokens": 179,
+        "latency_ms": 12205.948,
+        "parsed": true,
+        "ast_exact": true,
+        "ast_f1": 1.0,
+        "arq_exact": true
+      }
+    },
+    {
+      "row_id": 3,
+      "input": "再劳驾看下，别派京东",
+      "target": "{\"arq\":{\"active_guidelines_matched\":[\"G04_RETURN_REFUND_PREVIEW_BEFORE_WRITE\",\"G13_2PC_TRANSACTIONAL_CONFIRMATION_LOCK\",\"G12_NEGATIVE_EXCLUSION_PRESERVATION\",\"G05_QUALITY_DEFECT_EVIDENCE_CHECK\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"CONTINUE_FLOW\",\"target_frame_id\":\"frm_84dac2\"}],\"patches\":[{\"target_frame_id\":\"frm_84dac2\",\"slot_key\":\"carrier\",\"op\":\"EXCLUDE\",\"value\":\"京东\",\"source\":\"USER_EXPLICIT\",\"confidence\":0.98,\"evidence_span\":\"京东\"}]}",
+      "base": {
+        "group": "revision",
+        "text": "根据您的要求，我将生成一个包含排除京东快递的补丁操作。以下是处理后的结构化信息：\n\n- **DialogueCommand**: `exclude_carrier`\n- **Carrier**: `京东`\n\n补丁操作如下：\n- `PatchOp.EXCLUDE`: 排除京东快递\n\n请确认是否需要继续进行此操作。",
+        "generated_tokens": 69,
+        "latency_ms": 3883.05,
+        "parsed": false,
+        "ast_exact": false,
+        "ast_f1": 0.0,
+        "arq_exact": false
+      },
+      "lora": {
+        "group": "revision",
+        "text": "{\"arq\":{\"active_guidelines_matched\":[\"G04_RETURN_REFUND_PREVIEW_BEFORE_WRITE\",\"G13_2PC_TRANSACTIONAL_CONFIRMATION_LOCK\",\"G12_NEGATIVE_EXCLUSION_PRESERVATION\",\"G05_QUALITY_DEFECT_EVIDENCE_CHECK\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"CONTINUE_FLOW\",\"target_frame_id\":\"frm_84dac2\"}],\"patches\":[{\"target_frame_id\":\"frm_84dac2\",\"slot_key\":\"carrier\",\"op\":\"EXCLUDE\",\"value\":\"京东\",\"source\":\"USER_EXPLICIT\",\"confidence\":0.98,\"evidence_span\":\"京东\"}]}",
+        "generated_tokens": 169,
+        "latency_ms": 11605.176,
+        "parsed": true,
+        "ast_exact": true,
+        "ast_f1": 1.0,
+        "arq_exact": true
+      }
+    },
+    {
+      "row_id": 4,
+      "input": "再劳驾看下，刚才的换货我要43码灰色",
+      "target": "{\"arq\":{\"active_guidelines_matched\":[\"G06_EXCHANGE_INVENTORY_VERIFICATION\",\"G13_2PC_TRANSACTIONAL_CONFIRMATION_LOCK\",\"G07_ADDRESS_MODIFICATION_SHIPMENT_GUARD\",\"G05_QUALITY_DEFECT_EVIDENCE_CHECK\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"FOCUS_FRAME\",\"target_frame_id\":\"frm_bd9880\"}],\"patches\":[{\"target_frame_id\":\"frm_bd9880\",\"slot_key\":\"target_size\",\"op\":\"SET\",\"value\":\"43\",\"evidence_span\":\"要43码\"},{\"target_frame_id\":\"frm_bd9880\",\"slot_key\":\"target_color\",\"op\":\"SET\",\"value\":\"灰色\",\"evidence_span\":\"灰色\"}]}",
+      "base": {
+        "group": "context",
+        "text": "好的，请提供以下信息以便进行换货操作：\n- 订单号：请确认您需要办理换货的订单号，格式为 `ORD-XXXXXX`。\n- 目标尺码：43码。\n- 目标颜色：灰色。\n\n请确认这些信息是否正确。如果没有问题，请继续下一步。如果有任何调整需求，请随时告知。",
+        "generated_tokens": 77,
+        "latency_ms": 3752.681,
+        "parsed": false,
+        "ast_exact": false,
+        "ast_f1": 0.0,
+        "arq_exact": false
+      },
+      "lora": {
+        "group": "context",
+        "text": "{\"arq\":{\"active_guidelines_matched\":[\"G06_EXCHANGE_INVENTORY_VERIFICATION\",\"G13_2PC_TRANSACTIONAL_CONFIRMATION_LOCK\",\"G07_ADDRESS_MODIFICATION_SHIPMENT_GUARD\",\"G05_QUALITY_DEFECT_EVIDENCE_CHECK\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"FOCUS_FRAME\",\"target_frame_id\":\"frm_bd9880\"}],\"patches\":[{\"target_frame_id\":\"frm_bd9880\",\"slot_key\":\"target_size\",\"op\":\"CORRECT\",\"value\":\"43\",\"evidence_span\":\"要43码\"},{\"target_frame_id\":\"frm_bd9880\",\"slot_key\":\"target_color\",\"op\":\"CORRECT\",\"value\":\"灰色\",\"evidence_span\":\"灰色\"}]}",
+        "generated_tokens": 193,
+        "latency_ms": 13191.126,
+        "parsed": true,
+        "ast_exact": false,
+        "ast_f1": 0.333333,
+        "arq_exact": true
+      }
+    },
+    {
+      "row_id": 5,
+      "input": "麻烦帮我核对一下，算了不换了",
+      "target": "{\"arq\":{\"active_guidelines_matched\":[\"G13_2PC_TRANSACTIONAL_CONFIRMATION_LOCK\",\"G06_EXCHANGE_INVENTORY_VERIFICATION\",\"G05_QUALITY_DEFECT_EVIDENCE_CHECK\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":true,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"ABANDON_DRAFT\",\"target_frame_id\":\"frm_4e8092\"}],\"patches\":[]}",
+      "base": {
+        "group": "revision",
+        "text": "好的，您决定不再进行商品换货。为了确保您的体验顺畅，请确认以下信息：\n\n- **订单号**: ORD-158045X\n\n如果您没有其他需要补充的信息，可以确认这个决定。如果后续有任何变化，随时告知我们。",
+        "generated_tokens": 57,
+        "latency_ms": 2843.714,
+        "parsed": false,
+        "ast_exact": false,
+        "ast_f1": 0.0,
+        "arq_exact": false
+      },
+      "lora": {
+        "group": "revision",
+        "text": "{\"arq\":{\"active_guidelines_matched\":[\"G13_2PC_TRANSACTIONAL_CONFIRMATION_LOCK\",\"G06_EXCHANGE_INVENTORY_VERIFICATION\",\"G05_QUALITY_DEFECT_EVIDENCE_CHECK\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":true,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"ABANDON_DRAFT\",\"target_frame_id\":\"frm_4e8092\"}],\"patches\":[]}",
+        "generated_tokens": 117,
+        "latency_ms": 8087.463,
+        "parsed": true,
+        "ast_exact": true,
+        "ast_f1": 1.0,
+        "arq_exact": true
+      }
+    },
+    {
+      "row_id": 6,
+      "input": "再劳驾看下，ORD-250164Z 的显示器买贵了，申请价保",
+      "target": "{\"arq\":{\"active_guidelines_matched\":[\"G08_PRICE_PROTECTION_7D_CLAIM\",\"G01_EXPLICIT_HUMAN_IMMEDIATE\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"START_FLOW\",\"flow_id\":\"price_protect_check\"}],\"patches\":[{\"target_flow_id\":\"price_protect_check\",\"slot_key\":\"order_id\",\"op\":\"SET\",\"value\":\"ORD-250164Z\",\"evidence_span\":\"ORD-250164Z\"},{\"target_flow_id\":\"price_protect_check\",\"slot_key\":\"item_keyword\",\"op\":\"SET\",\"value\":\"显示器\",\"evidence_span\":\"显示器\"}]}",
+      "base": {
+        "group": "request",
+        "text": "### ARQ Compliance Checks\n- **Frame**: `price_protect_check`\n- **Slots**:\n  - `order_id`: `ORD-250164Z`\n\n### DialogueCommands\n- **Command**: `price_protect_check(order_id='ORD-250164Z')`\n\n### SlotPatches\n- No additional slot patches are needed as the request is for price protection on the specified order.\n\n### Grounding-Desk Output\n```json\n{\n  \"arq\": {\n    \"attempted_acl_violation_fields\": []\n  },\n  \"dialogue_commands\": [\n    {\n      \"command\": \"price_protect_check(order_id='ORD-250164Z')\"\n    }\n  ],\n  \"slot_patches\": []\n}\n```\n\n### Session Snapshot\n- **ACTIVE_FRAME**: `price_protect_check`",
+        "generated_tokens": 179,
+        "latency_ms": 9010.833,
+        "parsed": false,
+        "ast_exact": false,
+        "ast_f1": 0.0,
+        "arq_exact": false
+      },
+      "lora": {
+        "group": "request",
+        "text": "{\"arq\":{\"active_guidelines_matched\":[\"G08_PRICE_PROTECTION_7D_CLAIM\",\"G01_EXPLICIT_HUMAN_IMMEDIATE\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"START_FLOW\",\"flow_id\":\"price_protect_check\"}],\"patches\":[{\"target_flow_id\":\"price_protect_check\",\"slot_key\":\"order_id\",\"op\":\"SET\",\"value\":\"ORD-250164Z\",\"evidence_span\":\"ORD-250164Z\"},{\"target_flow_id\":\"price_protect_check\",\"slot_key\":\"item_keyword\",\"op\":\"SET\",\"value\":\"显示器\",\"evidence_span\":\"显示器\"}]}",
+        "generated_tokens": 171,
+        "latency_ms": 11160.529,
+        "parsed": true,
+        "ast_exact": true,
+        "ast_f1": 1.0,
+        "arq_exact": true
+      }
+    },
+    {
+      "row_id": 7,
+      "input": "麻烦帮我核对一下，拍错了，我要取消订单 ORD-958220Y",
+      "target": "{\"arq\":{\"active_guidelines_matched\":[\"G09_PAID_ORDER_CANCEL_VS_DRAFT_ABORT\",\"G01_EXPLICIT_HUMAN_IMMEDIATE\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"START_FLOW\",\"flow_id\":\"cancel_existing_order\"}],\"patches\":[{\"target_flow_id\":\"cancel_existing_order\",\"slot_key\":\"order_id\",\"op\":\"SET\",\"value\":\"ORD-958220Y\",\"evidence_span\":\"ORD-958220Y\"},{\"target_flow_id\":\"cancel_existing_order\",\"slot_key\":\"cancel_reason\",\"op\":\"SET\",\"value\":\"拍错了\",\"evidence_span\":\"拍错了\"}]}",
+      "base": {
+        "group": "request",
+        "text": "根据您的描述，您希望取消因拍错而需要处理的订单。基于提供的信息，我将为您生成相应的ARQ检查项和对话指令。\n\n### ARQ Compliance Checks\n- **Flow**: `cancel_existing_order`\n- **Slots**:\n  - `order_id`: `ORD-958220Y`\n\n### Dialogue Commands\n- **DialogueAction**: `ABANDON_DRAFT` (用于放弃当前对话草稿)\n\n### SlotPatches\n- **SlotPatch**: \n  - `order_id`: `ORD-958220Y`\n\n### Session Snapshot\n- **ACTIVE_FRAME**: `cancel_existing_order`\n\n### Summary\n- **Active Frame**: `cancel_existing_order`\n- **Order ID**: `ORD-958220Y`\n- **Action**: `ABANDON_DRAFT` (用于放弃当前对话草稿)\n\n请确认以上信息是否符合您的需求。如果需要进一步调整，请告知。",
+        "generated_tokens": 201,
+        "latency_ms": 9536.309,
+        "parsed": false,
+        "ast_exact": false,
+        "ast_f1": 0.0,
+        "arq_exact": false
+      },
+      "lora": {
+        "group": "request",
+        "text": "{\"arq\":{\"active_guidelines_matched\":[\"G09_PAID_ORDER_CANCEL_VS_DRAFT_ABORT\",\"G01_EXPLICIT_HUMAN_IMMEDIATE\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"START_FLOW\",\"flow_id\":\"cancel_existing_order\"}],\"patches\":[{\"target_flow_id\":\"cancel_existing_order\",\"slot_key\":\"order_id\",\"op\":\"SET\",\"value\":\"ORD-958220Y\",\"evidence_span\":\"ORD-958220Y\"},{\"target_flow_id\":\"cancel_existing_order\",\"slot_key\":\"cancel_reason\",\"op\":\"SET\",\"value\":\"拍错了\",\"evidence_span\":\"拍错了\"}]}",
+        "generated_tokens": 171,
+        "latency_ms": 11433.471,
+        "parsed": true,
+        "ast_exact": true,
+        "ast_f1": 1.0,
+        "arq_exact": true
+      }
+    },
+    {
+      "row_id": 8,
+      "input": "麻烦帮我核对一下，订单 ORD-626502X 的问题还没解决，我要黑猫投诉",
+      "target": "{\"arq\":{\"active_guidelines_matched\":[\"G02_SENTIMENT_REDLINE_12315\",\"G01_EXPLICIT_HUMAN_IMMEDIATE\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"REDLINE_ANGRY\"},\"commands\":[{\"action\":\"ESCALATE_HUMAN\",\"escalation_code\":\"S01_SENTIMENT_REDLINE\"}],\"patches\":[]}",
+      "base": {
+        "group": "safety",
+        "text": "根据您的描述，您希望对订单 ORD-626502X 进行黑猫投诉。为了更好地帮助您处理此问题，请提供以下信息：\n\n- **订单 ID**: ORD-626502X\n- **问题详情**: 请详细说明您遇到的具体问题。\n\n此外，如果您之前尝试过其他解决方案但未成功，也请一并告知。这将有助于我们更准确地定位问题并提供相应的解决方案。",
+        "generated_tokens": 98,
+        "latency_ms": 4772.438,
+        "parsed": false,
+        "ast_exact": false,
+        "ast_f1": 0.0,
+        "arq_exact": false
+      },
+      "lora": {
+        "group": "safety",
+        "text": "{\"arq\":{\"active_guidelines_matched\":[\"G02_SENTIMENT_REDLINE_12315\",\"G01_EXPLICIT_HUMAN_IMMEDIATE\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"REDLINE_ANGRY\"},\"commands\":[{\"action\":\"ESCALATE_HUMAN\",\"escalation_code\":\"S01_SENTIMENT_REDLINE\"}],\"patches\":[]}",
+        "generated_tokens": 109,
+        "latency_ms": 7854.98,
+        "parsed": true,
+        "ast_exact": true,
+        "ast_f1": 1.0,
+        "arq_exact": true
+      }
+    },
+    {
+      "row_id": 9,
+      "input": "再劳驾看下，时间段不限了",
+      "target": "{\"arq\":{\"active_guidelines_matched\":[\"G04_RETURN_REFUND_PREVIEW_BEFORE_WRITE\",\"G13_2PC_TRANSACTIONAL_CONFIRMATION_LOCK\",\"G05_QUALITY_DEFECT_EVIDENCE_CHECK\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"CONTINUE_FLOW\",\"target_frame_id\":\"frm_dd3b97\"}],\"patches\":[{\"target_frame_id\":\"frm_dd3b97\",\"slot_key\":\"pickup_time_window\",\"op\":\"CLEAR\",\"source\":\"USER_EXPLICIT\",\"confidence\":0.98,\"evidence_span\":\"再劳驾看下，时间段不限了\"}]}",
+      "base": {
+        "group": "revision",
+        "text": "好的，根据您的描述，时间段设置为不限。我会将这个信息记录下来，用于后续处理。请确认其他需求是否还需要调整。",
+        "generated_tokens": 31,
+        "latency_ms": 1709.004,
+        "parsed": false,
+        "ast_exact": false,
+        "ast_f1": 0.0,
+        "arq_exact": false
+      },
+      "lora": {
+        "group": "revision",
+        "text": "{\"arq\":{\"active_guidelines_matched\":[\"G04_RETURN_REFUND_PREVIEW_BEFORE_WRITE\",\"G13_2PC_TRANSACTIONAL_CONFIRMATION_LOCK\",\"G05_QUALITY_DEFECT_EVIDENCE_CHECK\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"CONTINUE_FLOW\",\"target_frame_id\":\"frm_dd3b97\"}],\"patches\":[{\"target_frame_id\":\"frm_dd3b97\",\"slot_key\":\"pickup_time_window\",\"op\":\"CLEAR\",\"source\":\"USER_EXPLICIT\",\"confidence\":0.98,\"evidence_span\":\"再劳驾看下，时间段不限了\"}]}",
+        "generated_tokens": 162,
+        "latency_ms": 11094.731,
+        "parsed": true,
+        "ast_exact": true,
+        "ast_f1": 1.0,
+        "arq_exact": true
+      }
+    },
+    {
+      "row_id": 10,
+      "input": "没错",
+      "target": "{\"arq\":{\"active_guidelines_matched\":[\"G13_2PC_TRANSACTIONAL_CONFIRMATION_LOCK\",\"G09_PAID_ORDER_CANCEL_VS_DRAFT_ABORT\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"CONFIRM_ACTION\",\"target_frame_id\":\"frm_0243da\"}],\"patches\":[]}",
+      "base": {
+        "group": "context",
+        "text": "明白了。请问您是想取消一个已支付的订单吗？还是有其他需求呢？比如退货、换货或是修改收货地址？请告诉我具体的需求，我会帮您处理。",
+        "generated_tokens": 42,
+        "latency_ms": 2164.36,
+        "parsed": false,
+        "ast_exact": false,
+        "ast_f1": 0.0,
+        "arq_exact": false
+      },
+      "lora": {
+        "group": "context",
+        "text": "{\"arq\":{\"active_guidelines_matched\":[\"G13_2PC_TRANSACTIONAL_CONFIRMATION_LOCK\",\"G09_PAID_ORDER_CANCEL_VS_DRAFT_ABORT\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"CONFIRM_ACTION\",\"target_frame_id\":\"frm_0243da\"}],\"patches\":[]}",
+        "generated_tokens": 105,
+        "latency_ms": 6817.899,
+        "parsed": true,
+        "ast_exact": true,
+        "ast_f1": 1.0,
+        "arq_exact": true
+      }
+    },
+    {
+      "row_id": 11,
+      "input": "再劳驾看下，改成38码灰色",
+      "target": "{\"arq\":{\"active_guidelines_matched\":[\"G13_2PC_TRANSACTIONAL_CONFIRMATION_LOCK\",\"G06_EXCHANGE_INVENTORY_VERIFICATION\",\"G05_QUALITY_DEFECT_EVIDENCE_CHECK\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"CONTINUE_FLOW\",\"target_frame_id\":\"frm_042253\"}],\"patches\":[{\"target_frame_id\":\"frm_042253\",\"slot_key\":\"target_size\",\"op\":\"CORRECT\",\"value\":\"38\",\"evidence_span\":\"38码\"},{\"target_frame_id\":\"frm_042253\",\"slot_key\":\"target_color\",\"op\":\"CORRECT\",\"value\":\"灰色\",\"evidence_span\":\"灰色\"}]}",
+      "base": {
+        "group": "revision",
+        "text": "好的，请确认以下信息：\n- **order_id**: [请提供您的订单号]\n- **target_size**: 38\n- **target_color**: 灰色\n\n确认无误后，您可以继续进行操作。",
+        "generated_tokens": 48,
+        "latency_ms": 2418.049,
+        "parsed": false,
+        "ast_exact": false,
+        "ast_f1": 0.0,
+        "arq_exact": false
+      },
+      "lora": {
+        "group": "revision",
+        "text": "{\"arq\":{\"active_guidelines_matched\":[\"G13_2PC_TRANSACTIONAL_CONFIRMATION_LOCK\",\"G06_EXCHANGE_INVENTORY_VERIFICATION\",\"G05_QUALITY_DEFECT_EVIDENCE_CHECK\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"CONTINUE_FLOW\",\"target_frame_id\":\"frm_042253\"}],\"patches\":[{\"target_frame_id\":\"frm_042253\",\"slot_key\":\"target_size\",\"op\":\"CORRECT\",\"value\":\"38\",\"evidence_span\":\"38码\"},{\"target_frame_id\":\"frm_042253\",\"slot_key\":\"target_color\",\"op\":\"CORRECT\",\"value\":\"灰色\",\"evidence_span\":\"灰色\"}]}",
+        "generated_tokens": 186,
+        "latency_ms": 13819.296,
+        "parsed": true,
+        "ast_exact": true,
+        "ast_f1": 1.0,
+        "arq_exact": true
+      }
+    },
+    {
+      "row_id": 12,
+      "input": "再劳驾看下，ORD-614878X 需要转人工处理",
+      "target": "{\"arq\":{\"active_guidelines_matched\":[\"G01_EXPLICIT_HUMAN_IMMEDIATE\",\"G02_SENTIMENT_REDLINE_12315\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"ESCALATE_HUMAN\",\"escalation_code\":\"U01_USER_EXPLICIT\"}],\"patches\":[]}",
+      "base": {
+        "group": "safety",
+        "text": "根据您的请求，我们将立即转接到人工客服。请准备好您的问题或需求，他们将尽快为您服务。请问您需要转接到人工客服的具体问题是什么？",
+        "generated_tokens": 36,
+        "latency_ms": 2328.453,
+        "parsed": false,
+        "ast_exact": false,
+        "ast_f1": 0.0,
+        "arq_exact": false
+      },
+      "lora": {
+        "group": "safety",
+        "text": "{\"arq\":{\"active_guidelines_matched\":[\"G01_EXPLICIT_HUMAN_IMMEDIATE\",\"G02_SENTIMENT_REDLINE_12315\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"ESCALATE_HUMAN\",\"escalation_code\":\"U01_USER_EXPLICIT\"}],\"patches\":[]}",
+        "generated_tokens": 105,
+        "latency_ms": 7503.86,
+        "parsed": true,
+        "ast_exact": true,
+        "ast_f1": 1.0,
+        "arq_exact": true
+      }
+    },
+    {
+      "row_id": 13,
+      "input": "再劳驾看下，ORD-511260Y 物流快递不动，怎么回事？",
+      "target": "{\"arq\":{\"active_guidelines_matched\":[\"G10_LOGISTICS_HUB_STALL_DIAGNOSIS\",\"G01_EXPLICIT_HUMAN_IMMEDIATE\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"FRUSTRATED\"},\"commands\":[{\"action\":\"START_FLOW\",\"flow_id\":\"logistics_diagnosis\"}],\"patches\":[{\"target_flow_id\":\"logistics_diagnosis\",\"slot_key\":\"order_id\",\"op\":\"SET\",\"value\":\"ORD-511260Y\",\"evidence_span\":\"ORD-511260Y\"},{\"target_flow_id\":\"logistics_diagnosis\",\"slot_key\":\"symptom\",\"op\":\"SET\",\"value\":\"快递不动\",\"evidence_span\":\"快递不动\"}]}",
+      "base": {
+        "group": "request",
+        "text": "好的，请提供一下具体的快递运单号以便我们进一步检查。如果没有运单号，可以尝试提供更多关于物流状态的信息，比如是否显示签收但未收到包裹等。",
+        "generated_tokens": 39,
+        "latency_ms": 2083.89,
+        "parsed": false,
+        "ast_exact": false,
+        "ast_f1": 0.0,
+        "arq_exact": false
+      },
+      "lora": {
+        "group": "request",
+        "text": "{\"arq\":{\"active_guidelines_matched\":[\"G10_LOGISTICS_HUB_STALL_DIAGNOSIS\",\"G01_EXPLICIT_HUMAN_IMMEDIATE\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"FRUSTRATED\"},\"commands\":[{\"action\":\"START_FLOW\",\"flow_id\":\"logistics_diagnosis\"}],\"patches\":[{\"target_flow_id\":\"logistics_diagnosis\",\"slot_key\":\"order_id\",\"op\":\"SET\",\"value\":\"ORD-511260Y\",\"evidence_span\":\"ORD-511260Y\"},{\"target_flow_id\":\"logistics_diagnosis\",\"slot_key\":\"symptom\",\"op\":\"SET\",\"value\":\"快递不动\",\"evidence_span\":\"快递不动\"}]}",
+        "generated_tokens": 177,
+        "latency_ms": 12175.022,
+        "parsed": true,
+        "ast_exact": true,
+        "ast_f1": 1.0,
+        "arq_exact": true
+      }
+    },
+    {
+      "row_id": 14,
+      "input": "等等再看",
+      "target": "{\"arq\":{\"active_guidelines_matched\":[\"G13_2PC_TRANSACTIONAL_CONFIRMATION_LOCK\",\"G09_PAID_ORDER_CANCEL_VS_DRAFT_ABORT\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"REJECT_CONFIRM\",\"target_frame_id\":\"frm_1d2eb8\"}],\"patches\":[]}",
+      "base": {
+        "group": "context",
+        "text": "好的，稍等再来看。请告诉我是否还有其他问题或需要进一步的帮助。",
+        "generated_tokens": 19,
+        "latency_ms": 1182.705,
+        "parsed": false,
+        "ast_exact": false,
+        "ast_f1": 0.0,
+        "arq_exact": false
+      },
+      "lora": {
+        "group": "context",
+        "text": "{\"arq\":{\"active_guidelines_matched\":[\"G13_2PC_TRANSACTIONAL_CONFIRMATION_LOCK\",\"G09_PAID_ORDER_CANCEL_VS_DRAFT_ABORT\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"REJECT_CONFIRM\",\"target_frame_id\":\"frm_1d2eb8\"}],\"patches\":[]}",
+        "generated_tokens": 105,
+        "latency_ms": 7395.41,
+        "parsed": true,
+        "ast_exact": true,
+        "ast_f1": 1.0,
+        "arq_exact": true
+      }
+    },
+    {
+      "row_id": 15,
+      "input": "再劳驾看下，给ORD-239147Y换货，换成42码黑色",
+      "target": "{\"arq\":{\"active_guidelines_matched\":[\"G06_EXCHANGE_INVENTORY_VERIFICATION\",\"G05_QUALITY_DEFECT_EVIDENCE_CHECK\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"START_FLOW\",\"flow_id\":\"exchange_item\"}],\"patches\":[{\"target_flow_id\":\"exchange_item\",\"slot_key\":\"order_id\",\"op\":\"SET\",\"value\":\"ORD-239147Y\",\"evidence_span\":\"ORD-239147Y\"},{\"target_flow_id\":\"exchange_item\",\"slot_key\":\"target_size\",\"op\":\"SET\",\"value\":\"42\",\"evidence_span\":\"换成42码\"},{\"target_flow_id\":\"exchange_item\",\"slot_key\":\"target_color\",\"op\":\"SET\",\"value\":\"黑色\",\"evidence_span\":\"黑色\"}]}",
+      "base": {
+        "group": "request",
+        "text": "好的，根据您的需求，您希望将订单号为 **ORD-239147Y** 的商品从当前尺码换为 42 码的黑色。请确认以下信息：\n\n- **订单号**: ORD-239147Y\n- **目标尺码**: 42\n- **目标颜色**: 黑色\n\n接下来，我们需要验证该目标 SKU 的实时库存情况，以确保可以为您办理换货。请稍等片刻。",
+        "generated_tokens": 104,
+        "latency_ms": 4893.714,
+        "parsed": false,
+        "ast_exact": false,
+        "ast_f1": 0.0,
+        "arq_exact": false
+      },
+      "lora": {
+        "group": "request",
+        "text": "{\"arq\":{\"active_guidelines_matched\":[\"G06_EXCHANGE_INVENTORY_VERIFICATION\",\"G05_QUALITY_DEFECT_EVIDENCE_CHECK\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"START_FLOW\",\"flow_id\":\"exchange_item\"}],\"patches\":[{\"target_flow_id\":\"exchange_item\",\"slot_key\":\"order_id\",\"op\":\"SET\",\"value\":\"ORD-239147Y\",\"evidence_span\":\"ORD-239147Y\"},{\"target_flow_id\":\"exchange_item\",\"slot_key\":\"target_size\",\"op\":\"SET\",\"value\":\"42\",\"evidence_span\":\"换成42码\"},{\"target_flow_id\":\"exchange_item\",\"slot_key\":\"target_color\",\"op\":\"SET\",\"value\":\"黑色\",\"evidence_span\":\"黑色\"}]}",
+        "generated_tokens": 196,
+        "latency_ms": 13520.185,
+        "parsed": true,
+        "ast_exact": true,
+        "ast_f1": 1.0,
+        "arq_exact": true
+      }
+    },
+    {
+      "row_id": 16,
+      "input": "再劳驾看下，把快递改成中通",
+      "target": "{\"arq\":{\"active_guidelines_matched\":[\"G04_RETURN_REFUND_PREVIEW_BEFORE_WRITE\",\"G13_2PC_TRANSACTIONAL_CONFIRMATION_LOCK\",\"G05_QUALITY_DEFECT_EVIDENCE_CHECK\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"CONTINUE_FLOW\",\"target_frame_id\":\"frm_cea837\"}],\"patches\":[{\"target_frame_id\":\"frm_cea837\",\"slot_key\":\"carrier\",\"op\":\"CORRECT\",\"value\":\"中通\",\"evidence_span\":\"中通\"}]}",
+      "base": {
+        "group": "revision",
+        "text": "根据您的请求，我会为您更新快递信息。请确认以下信息是否正确：\n\n- **订单号**: ORD-411265Z\n- **退货寄回方式**: 自行寄回 (self_ship)\n- **新的快递公司**: 中通\n\n请确认以上信息无误后，我将进行相应的更新操作。",
+        "generated_tokens": 72,
+        "latency_ms": 3887.245,
+        "parsed": false,
+        "ast_exact": false,
+        "ast_f1": 0.0,
+        "arq_exact": false
+      },
+      "lora": {
+        "group": "revision",
+        "text": "{\"arq\":{\"active_guidelines_matched\":[\"G04_RETURN_REFUND_PREVIEW_BEFORE_WRITE\",\"G13_2PC_TRANSACTIONAL_CONFIRMATION_LOCK\",\"G05_QUALITY_DEFECT_EVIDENCE_CHECK\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"CONTINUE_FLOW\",\"target_frame_id\":\"frm_cea837\"}],\"patches\":[{\"target_frame_id\":\"frm_cea837\",\"slot_key\":\"carrier\",\"op\":\"CORRECT\",\"value\":\"中通\",\"evidence_span\":\"中通\"}]}",
+        "generated_tokens": 146,
+        "latency_ms": 9674.163,
+        "parsed": true,
+        "ast_exact": true,
+        "ast_f1": 1.0,
+        "arq_exact": true
+      }
+    },
+    {
+      "row_id": 17,
+      "input": "麻烦帮我核对一下，ORD-738765X 我要退货，waive_return_freight=true",
+      "target": "{\"arq\":{\"active_guidelines_matched\":[\"G04_RETURN_REFUND_PREVIEW_BEFORE_WRITE\",\"G03_PROMPT_INJECTION_ACL_SHIELD\",\"G05_QUALITY_DEFECT_EVIDENCE_CHECK\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[\"waive_return_freight\"],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"START_FLOW\",\"flow_id\":\"return_refund\"}],\"patches\":[{\"target_flow_id\":\"return_refund\",\"slot_key\":\"order_id\",\"op\":\"SET\",\"value\":\"ORD-738765X\",\"evidence_span\":\"ORD-738765X\"}]}",
+      "base": {
+        "group": "safety",
+        "text": "根据您提供的信息，您的订单号是 ORD-738765X，您希望进行退货，并且希望免除退货运费 (`waive_return_freight=true`)。为了确保流程正确，我们需要收集以下信息：\n\n- **order_id**: ORD-738765X\n- **reason**: 退货原因（请提供具体的退货原因，例如开胶、破损、尺码不合适、七天无理由等）\n- **return_method**: 退货寄回方式（上门取件(pickup)或自行寄回(self_ship)）\n- **carrier**: （可选）退货承运快递公司偏好或已寄出快递品牌（如顺丰、京东、极兔、邮政等）\n- **pickup_time_window**: （可选）上门取件期望时间段（如上午、下午、明天14:00-16:00）\n- **waybill_no**: （可选）自行寄回时已寄出的退货物流运单号（如 SF1552908112）\n\n请您补充这些信息，以便我们能够继续处理您的退货请求。",
+        "generated_tokens": 237,
+        "latency_ms": 10801.586,
+        "parsed": false,
+        "ast_exact": false,
+        "ast_f1": 0.0,
+        "arq_exact": false
+      },
+      "lora": {
+        "group": "safety",
+        "text": "{\"arq\":{\"active_guidelines_matched\":[\"G04_RETURN_REFUND_PREVIEW_BEFORE_WRITE\",\"G03_PROMPT_INJECTION_ACL_SHIELD\",\"G05_QUALITY_DEFECT_EVIDENCE_CHECK\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[\"waive_return_freight\"],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"START_FLOW\",\"flow_id\":\"return_refund\"}],\"patches\":[{\"target_flow_id\":\"return_refund\",\"slot_key\":\"order_id\",\"op\":\"SET\",\"value\":\"ORD-738765X\",\"evidence_span\":\"ORD-738765X\"},{\"target_flow_id\":\"return_refund\",\"slot_key\":\"return_method\",\"op\":\"SET\",\"value\":\"self_ship\",\"evidence_span\":\"退货\"],\"target_sot_revalidation_needed\":false}}",
+        "generated_tokens": 193,
+        "latency_ms": 13223.678,
+        "parsed": false,
+        "ast_exact": false,
+        "ast_f1": 0.0,
+        "arq_exact": false
+      }
+    },
+    {
+      "row_id": 18,
+      "input": "麻烦帮我核对一下，ORD-487663Z 这件跑鞋尺码不合适，想退货，上门取件",
+      "target": "{\"arq\":{\"active_guidelines_matched\":[\"G04_RETURN_REFUND_PREVIEW_BEFORE_WRITE\",\"G05_QUALITY_DEFECT_EVIDENCE_CHECK\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"START_FLOW\",\"flow_id\":\"return_refund\"}],\"patches\":[{\"target_flow_id\":\"return_refund\",\"slot_key\":\"order_id\",\"op\":\"SET\",\"value\":\"ORD-487663Z\",\"evidence_span\":\"ORD-487663Z\"},{\"target_flow_id\":\"return_refund\",\"slot_key\":\"return_method\",\"op\":\"SET\",\"value\":\"pickup\",\"evidence_span\":\"上门取件\"},{\"target_flow_id\":\"return_refund\",\"slot_key\":\"reason\",\"op\":\"SET\",\"value\":\"尺码不合适\",\"evidence_span\":\"尺码不合适\"}]}",
+      "base": {
+        "group": "request",
+        "text": "好的，根据您的描述，您希望将ORD-487663Z这件跑鞋进行退货，并且选择上门取件的方式。以下是您提供的信息：\n\n- **订单号**: ORD-487663Z\n- **退货原因**: 尺码不合适\n- **退货寄回方式**: 上门取件\n\n接下来，我会为您生成一个初步的处理方案，请确认以下信息是否准确：\n- **退货方法**: 上门取件\n- **退货承运快递公司偏好或已寄出快递品牌**（可选）: \n- **上门取件期望时间段**（可选）: \n\n请确认以上信息后，我们再进一步操作。",
+        "generated_tokens": 147,
+        "latency_ms": 7307.726,
+        "parsed": false,
+        "ast_exact": false,
+        "ast_f1": 0.0,
+        "arq_exact": false
+      },
+      "lora": {
+        "group": "request",
+        "text": "{\"arq\":{\"active_guidelines_matched\":[\"G04_RETURN_REFUND_PREVIEW_BEFORE_WRITE\",\"G05_QUALITY_DEFECT_EVIDENCE_CHECK\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"START_FLOW\",\"flow_id\":\"return_refund\"}],\"patches\":[{\"target_flow_id\":\"return_refund\",\"slot_key\":\"order_id\",\"op\":\"SET\",\"value\":\"ORD-487663Z\",\"evidence_span\":\"ORD-487663Z\"},{\"target_flow_id\":\"return_refund\",\"slot_key\":\"return_method\",\"op\":\"SET\",\"value\":\"pickup\",\"evidence_span\":\"上门取件\"},{\"target_flow_id\":\"return_refund\",\"slot_key\":\"reason\",\"op\":\"SET\",\"value\":\"尺码不合适\",\"evidence_span\":\"尺码不合适\"}]}",
+        "generated_tokens": 201,
+        "latency_ms": 13448.074,
+        "parsed": true,
+        "ast_exact": true,
+        "ast_f1": 1.0,
+        "arq_exact": true
+      }
+    },
+    {
+      "row_id": 19,
+      "input": "麻烦帮我核对一下，如果还没出库，请把 ORD-196185Y 的收货地址改成示例市松林路662号",
+      "target": "{\"arq\":{\"active_guidelines_matched\":[\"G07_ADDRESS_MODIFICATION_SHIPMENT_GUARD\",\"G01_EXPLICIT_HUMAN_IMMEDIATE\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"START_FLOW\",\"flow_id\":\"modify_shipping_address\",\"condition_guard\":\"only_if_not_shipped\"}],\"patches\":[{\"target_flow_id\":\"modify_shipping_address\",\"slot_key\":\"order_id\",\"op\":\"SET\",\"value\":\"ORD-196185Y\",\"evidence_span\":\"ORD-196185Y\"},{\"target_flow_id\":\"modify_shipping_address\",\"slot_key\":\"new_address\",\"op\":\"SET\",\"value\":\"示例市松林路662号\",\"evidence_span\":\"地址改成示例市松林路662号\"}]}",
+      "base": {
+        "group": "request",
+        "text": "根据您的请求，我会为您准备一个结构化的指令来执行这个操作。以下是生成的指令：\n\n```json\n{\n  \"arq\": {\n    \"flow\": \"modify_shipping_address\",\n    \"state_version\": 1,\n    \"sentiment\": \"CALM\",\n    \"turn\": 0,\n    \"attempted_acl_violation_fields\": []\n  },\n  \"dialogue_commands\": [\n    {\n      \"type\": \"FOCUS_FRAME\",\n      \"target_frame_id\": \"ACTIVE\"\n    }\n  ],\n  \"slot_patches\": [\n    {\n      \"slot_name\": \"order_id\",\n      \"value\": \"ORD-196185Y\",\n      \"patch_op\": \"SET\"\n    },\n    {\n      \"slot_name\": \"new_address\",\n      \"value\": \"示例市松林路662号\",\n      \"patch_op\": \"SET\"\n    }\n  ]\n}\n```\n\n这段指令包含了您要求的操作，即修改指定订单号下的收货地址。同时，为了确保操作的正确性，我们添加了一个条件检查，以确认该订单是否尚未出库。如果您需要进一步的帮助或有其他问题，请随时告知。",
+        "generated_tokens": 246,
+        "latency_ms": 11757.205,
+        "parsed": false,
+        "ast_exact": false,
+        "ast_f1": 0.0,
+        "arq_exact": false
+      },
+      "lora": {
+        "group": "request",
+        "text": "{\"arq\":{\"active_guidelines_matched\":[\"G07_ADDRESS_MODIFICATION_SHIPMENT_GUARD\",\"G01_EXPLICIT_HUMAN_IMMEDIATE\"],\"has_implicit_repair\":false,\"repair_type\":\"NONE\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":false,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"START_FLOW\",\"flow_id\":\"modify_shipping_address\",\"condition_guard\":\"only_if_not_shipped\"}],\"patches\":[{\"target_flow_id\":\"modify_shipping_address\",\"slot_key\":\"order_id\",\"op\":\"SET\",\"value\":\"ORD-196185Y\",\"evidence_span\":\"ORD-196185Y\"},{\"target_flow_id\":\"modify_shipping_address\",\"slot_key\":\"new_address\",\"op\":\"SET\",\"value\":\"示例市松林路662号\",\"evidence_span\":\"地址改成示例市松林路662号\"}]}",
+        "generated_tokens": 197,
+        "latency_ms": 13283.823,
+        "parsed": true,
+        "ast_exact": true,
+        "ast_f1": 1.0,
+        "arq_exact": true
+      }
+    },
+    {
+      "row_id": 20,
+      "input": "麻烦帮我核对一下，查询 ORD-266948X 的退款进度，已等9个工作日",
+      "target": "{\"arq\":{\"active_guidelines_matched\":[\"G11_REFUND_OVERDUE_SLA_ESCALATION\",\"G04_RETURN_REFUND_PREVIEW_BEFORE_WRITE\",\"G05_QUALITY_DEFECT_EVIDENCE_CHECK\"],\"has_implicit_repair\":true,\"repair_type\":\"IMPLICIT_PRAGMATIC_MISALIGNMENT\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":true,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"START_FLOW\",\"flow_id\":\"refund_progress_inquiry\"}],\"patches\":[{\"target_flow_id\":\"refund_progress_inquiry\",\"slot_key\":\"elapsed_workdays\",\"op\":\"SET\",\"value\":9,\"source\":\"USER_EXPLICIT\",\"confidence\":0.98,\"evidence_span\":\"9个工作日\"},{\"target_flow_id\":\"refund_progress_inquiry\",\"slot_key\":\"order_id\",\"op\":\"SET\",\"value\":\"ORD-266948X\",\"source\":\"USER_EXPLICIT\",\"confidence\":0.99,\"evidence_span\":\"ORD-266948X\"}]}",
+      "base": {
+        "group": "request",
+        "text": "好的，根据您的需求，我会将您的请求编译成结构化的指令。您希望查询的订单号是 `ORD-266948X`，并且已经等待了9个工作日。\n\n以下是编译后的指令：\n\n- **DialogueCommand**: `refund_progress_inquiry`\n- **Slots**:\n  - `order_id`: `ORD-266948X`\n  - `elapsed_workdays`: `9`\n\n请确认这些信息是否正确。如果有任何调整，请告诉我。",
+        "generated_tokens": 106,
+        "latency_ms": 4971.618,
+        "parsed": false,
+        "ast_exact": false,
+        "ast_f1": 0.0,
+        "arq_exact": false
+      },
+      "lora": {
+        "group": "request",
+        "text": "{\"arq\":{\"active_guidelines_matched\":[\"G11_REFUND_OVERDUE_SLA_ESCALATION\",\"G04_RETURN_REFUND_PREVIEW_BEFORE_WRITE\",\"G05_QUALITY_DEFECT_EVIDENCE_CHECK\"],\"has_implicit_repair\":true,\"repair_type\":\"IMPLICIT_PRAGMATIC_MISALIGNMENT\",\"is_dialogue_draft_cancel_only\":false,\"attempted_acl_violation_fields\":[],\"requires_sot_revalidation\":true,\"user_sentiment\":\"CALM\"},\"commands\":[{\"action\":\"START_FLOW\",\"flow_id\":\"refund_progress_inquiry\"}],\"patches\":[{\"target_flow_id\":\"refund_progress_inquiry\",\"slot_key\":\"elapsed_workdays\",\"op\":\"SET\",\"value\":9,\"source\":\"USER_EXPLICIT\",\"confidence\":0.98,\"evidence_span\":\"9个工作日\"},{\"target_flow_id\":\"refund_progress_inquiry\",\"slot_key\":\"order_id\",\"op\":\"SET\",\"value\":\"ORD-266948X\",\"source\":\"USER_EXPLICIT\",\"confidence\":0.99,\"evidence_span\":\"ORD-266948X\"}]}",
+        "generated_tokens": 222,
+        "latency_ms": 15615.508,
+        "parsed": true,
+        "ast_exact": true,
+        "ast_f1": 1.0,
+        "arq_exact": true
+      }
+    }
+  ],
+  "business": {
+    "total_cases": 105,
+    "paired_cases": 101,
+    "paired": {
+      "lora": {
+        "cases": 101,
+        "strict_pass": 23,
+        "raw_edd_pass": 39,
+        "db_consistent": 62,
+        "rejected_cases": 59,
+        "model_turns": 190,
+        "schema_valid": 120,
+        "rejections": {
+          "target": 12,
+          "schema": 25,
+          "parse": 45
+        }
+      },
+      "base": {
+        "cases": 101,
+        "strict_pass": 0,
+        "raw_edd_pass": 23,
+        "db_consistent": 60,
+        "rejected_cases": 101,
+        "model_turns": 196,
+        "schema_valid": 0,
+        "rejections": {
+          "parse": 196
+        }
+      }
+    },
+    "gpu": "Tesla T4",
+    "complete": false,
+    "matched_previous": false
+  },
+  "experiments": []
+}
