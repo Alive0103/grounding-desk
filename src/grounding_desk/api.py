@@ -1,28 +1,140 @@
 """Local, single-process sandbox. Publish only snapshots accepted by SQLite CAS."""
 
 import asyncio
+from copy import deepcopy
+from functools import lru_cache
 import json
+from pathlib import Path
 import time
 from contextlib import asynccontextmanager
-from copy import deepcopy
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field, StringConstraints
 
 from .cli import REPORTS
 from .compiler import BUTTON_PREFIX
+from .compiler.compact_dsl import (
+    benchmark_compact_dsl_corpus,
+    encode_compact_dsl,
+    estimate_qwen_bpe_tokens,
+)
 from .concurrency.ingress_aggregator import AdaptiveIngressAggregator, RawInboundEvent
 from .concurrency.turn_coordinator import CollisionDecision, SessionTurnCoordinator
-from .contracts import HumanWrapUpWriteback
+from .contracts import ARQCheckpoint, DUCompilationResult, HumanWrapUpWriteback
 from .runtime import HUMAN, GroundingDesk
-from .sandbox.domain_db import SandboxCommerceDB
+from .sandbox.domain_db import FaultMode, SandboxCommerceDB
 from .sandbox.naive_react_agent import NaiveReActBaselineAgent
 from .storage.sqlite_cas import SQLiteCASStore
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+WEB_DIST = Path(__file__).resolve().parents[2] / "web" / "dist"
+
+FAULT_MODES: tuple[FaultMode, ...] = ("NONE", "EMPTY_RESULT", "HTTP_504", "HTTP_200_BIZ_ERR")
+
+SUPPORTED_FAULT_TOOLS: tuple[str, ...] = (
+    "query_refund_progress",
+    "list_user_orders",
+    "get_order_scoped",
+    "diagnose_logistics",
+    "calc_refundable_amount",
+    "execute_refund",
+    "book_return_pickup",
+    "modify_shipping_address",
+    "create_exchange_order",
+    "claim_price_protection",
+    "cancel_order",
+)
+
+
+def _user_orders(desk: GroundingDesk) -> list[dict[str, str]]:
+    """Read authenticated user's orders directly from sandbox DB without triggering tool faults."""
+    uid = desk.env.authenticated_user_id
+    return [
+        {"order_id": o.order_id, "label": o.product_name}
+        for o in desk.tools.db.orders.values()
+        if o.owner_user_id == uid
+    ]
+
+
+def _rebind_pair_session_id(
+    desk: GroundingDesk,
+    baseline: NaiveReActBaselineAgent,
+    new_sid: str,
+) -> None:
+    """Re-bind all internal session identifiers on a cloned `(desk, baseline)` pair."""
+    desk.env.session_id = new_sid
+    desk.tools.default_session_id = new_sid
+    desk.ledger.default_session_id = new_sid
+    baseline.session_id = new_sid
+    baseline.executor.default_session_id = new_sid
+
+
+def _encode_turn_wire_metrics(
+    desk: GroundingDesk,
+    grounded: Any,
+    captured_du: DUCompilationResult | None,
+) -> dict[str, Any]:
+    """Compute lossless Compact Command DSL wire representation and token estimates."""
+    du_res = captured_du or DUCompilationResult(
+        arq=ARQCheckpoint(
+            repair_type=grounded.detected_repair_type,
+            user_sentiment=desk.env.last_sentiment,
+        ),
+        commands=list(grounded.commands),
+        patches=list(grounded.patches),
+        compiler_backend=grounded.compiler_backend or "deterministic_hybrid",
+    )
+    registry = getattr(desk.compiler, "registry", None)
+    compact_wire = encode_compact_dsl(du_res, include_guidelines=True, registry=registry)
+    slim_wire = encode_compact_dsl(du_res, include_guidelines=False, registry=registry)
+    canonical_json = json.dumps(
+        {
+            "arq": du_res.arq.model_dump(mode="json"),
+            "commands": [
+                c.model_dump(mode="json", exclude_none=True) for c in du_res.commands
+            ],
+            "patches": [
+                p.model_dump(mode="json", exclude_none=True, exclude={"source", "confidence"})
+                for p in du_res.patches
+            ],
+        },
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+    return {
+        "compact_dsl": compact_wire,
+        "slim_compact_dsl": slim_wire,
+        "json_tokens_est": estimate_qwen_bpe_tokens(canonical_json),
+        "compact_tokens_est": estimate_qwen_bpe_tokens(compact_wire),
+        "slim_tokens_est": estimate_qwen_bpe_tokens(slim_wire),
+    }
+
+
+def _read_report_json(filename: str) -> dict[str, Any]:
+    """Read a JSON report from `REPORTS`, gracefully returning `{}` if missing or regenerating."""
+    path = REPORTS / filename
+    if not path.is_file():
+        return {}
+    try:
+        raw = path.read_text(encoding="utf-8")
+        if not raw.strip():
+            return {}
+        parsed = json.loads(raw)
+        return parsed if isinstance(parsed, dict) else {"data": parsed}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+@lru_cache(maxsize=1)
+def _cached_compact_dsl_report() -> dict[str, Any]:
+    try:
+        return benchmark_compact_dsl_corpus().model_dump(mode="json")
+    except Exception:
+        return {}
 
 
 class Incoming(BaseModel):
@@ -49,14 +161,49 @@ class WrapUp(BaseModel):
     verified_entities: list[Text] = Field(default_factory=list, max_length=12)
 
 
+class ForkRequest(BaseModel):
+    turn_index: int
+
+
+class FaultInjectionRequest(BaseModel):
+    tool_name: Text
+    mode: FaultMode
+
+
 class Session:
-    def __init__(self, sid: str, store: SQLiteCASStore):
+    def __init__(
+        self,
+        sid: str,
+        store: SQLiteCASStore,
+        *,
+        desk: GroundingDesk | None = None,
+        baseline: NaiveReActBaselineAgent | None = None,
+        history: list[dict[str, Any]] | None = None,
+        checkpoints: list[tuple[GroundingDesk, NaiveReActBaselineAgent]] | None = None,
+    ):
+        self.sid = sid
         self.store = store
-        db = SandboxCommerceDB.create_seeded()
-        self.desk = GroundingDesk(db, session_id=sid)
-        self.baseline = NaiveReActBaselineAgent(db.clone(), session_id=sid)
-        self.control = SessionTurnCoordinator(sid)
-        self.history = []
+        if desk is None or baseline is None:
+            db = SandboxCommerceDB.create_seeded()
+            self.desk = GroundingDesk(db, session_id=sid)
+            self.baseline = NaiveReActBaselineAgent(db.clone(), session_id=sid)
+        else:
+            self.desk = desk
+            self.baseline = baseline
+        self.control = SessionTurnCoordinator(sid, envelope=self.desk.env)
+        self.history: list[dict[str, Any]] = history if history is not None else []
+        self.checkpoints: list[tuple[GroundingDesk, NaiveReActBaselineAgent]] = (
+            checkpoints if checkpoints is not None else [deepcopy((self.desk, self.baseline))]
+        )
+
+    def set_fault(self, tool_name: str, mode: FaultMode) -> dict[str, FaultMode]:
+        self.desk.tools.db.set_fault(tool_name, mode)
+        self.baseline.db.set_fault(tool_name, mode)
+        if self.checkpoints:
+            tip_desk, tip_baseline = self.checkpoints[-1]
+            tip_desk.tools.db.set_fault(tool_name, mode)
+            tip_baseline.db.set_fault(tool_name, mode)
+        return dict(self.desk.tools.db.fault_rules)
 
     async def submit(self, body: Incoming | WrapUp, notify):
         started = time.perf_counter()
@@ -94,10 +241,39 @@ class Session:
             if BUTTON_PREFIX in text and text not in desk.issued:
                 raise HTTPException(409, "该按钮已过期，请使用最新选项。")
             opts = dict(barge_in=body.barge_in, modality=body.modality, is_burst_packet=bool(body.packets))
-            grounded = desk.step(text, **opts)
+
+            captured_du: list[DUCompilationResult] = []
+            had_instance_compile = "compile" in desk.compiler.__dict__
+            orig_compile = desk.compiler.compile
+
+            def _capture_compile(utterance: str, env: Any) -> DUCompilationResult:
+                res = orig_compile(utterance, env)
+                captured_du.append(res)
+                return res
+
+            desk.compiler.compile = _capture_compile
+            try:
+                grounded = desk.step(text, **opts)
+            finally:
+                if had_instance_compile:
+                    desk.compiler.compile = orig_compile
+                else:
+                    desk.compiler.__dict__.pop("compile", None)
+
             naive = baseline.step(text, **opts)
-            return desk, baseline, {"text": text, "grounded": grounded.model_dump(mode="json"),
-                                    "baseline": naive.model_dump(mode="json")}
+            grounded_payload = grounded.model_dump(mode="json")
+            grounded_payload.update(
+                _encode_turn_wire_metrics(
+                    desk,
+                    grounded,
+                    captured_du[-1] if captured_du else None,
+                )
+            )
+            return desk, baseline, {
+                "text": text,
+                "grounded": grounded_payload,
+                "baseline": naive.model_dump(mode="json"),
+            }
 
         async def prepare():
             mark("HUMAN_WRAP_UP" if wrapping else "DU_COMPILE")
@@ -116,9 +292,11 @@ class Session:
                     "HUMAN_WRAP_UP" if wrapping else "TURN", commands,
                 )
                 self.desk, self.baseline = desk, baseline
+                self.control.envelope = self.desk.env
                 mark("CAS_COMMIT")
                 data.update(state=env.model_dump(mode="json"), timeline=timeline)
                 self.history.append(data)
+                self.checkpoints.append(deepcopy((self.desk, self.baseline)))
                 return data
 
             return await ctx.execute_guarded_write(f"turn:{ctx.epoch}", prepare, commit)
@@ -169,16 +347,94 @@ async def create(request: Request):
     desk = session.desk
     uid = desk.env.authenticated_user_id
     desk.env = await store.get_or_create_envelope(sid, uid)
+    session.control.envelope = desk.env
+    session.control.active_epoch = desk.env.active_turn_epoch
+    session.checkpoints[0] = deepcopy((session.desk, session.baseline))
     request.app.state.sessions[sid] = session
-    _, _, data = desk.tools.list_user_orders(uid)
-    return {"session_id": sid, "state": desk.env, "orders": [
-        {"order_id": o["order_id"], "label": o["product_name"]} for o in data["orders"]
-    ]}
+    return {
+        "session_id": sid,
+        "state": desk.env,
+        "orders": _user_orders(desk),
+        "faults": dict(desk.tools.db.fault_rules),
+    }
 
 
 @app.get("/api/sessions/{sid}/history")
 async def history(session: LiveSession):
     return session.history
+
+
+@app.post("/api/sessions/{sid}/fork")
+async def fork_session(sid: str, session: LiveSession, body: ForkRequest, request: Request):
+    if body.turn_index < 0 or body.turn_index >= len(session.checkpoints):
+        raise HTTPException(
+            400,
+            f"无效的快照轮次索引 {body.turn_index}（有效范围 0..{len(session.checkpoints) - 1}）。",
+        )
+    forked_sid = uuid4().hex
+    store: SQLiteCASStore = request.app.state.store
+
+    source_version = session.checkpoints[body.turn_index][0].env.state_version
+    cloned_checkpoints = deepcopy(session.checkpoints[: body.turn_index + 1])
+    for cp_desk, cp_baseline in cloned_checkpoints:
+        _rebind_pair_session_id(cp_desk, cp_baseline, forked_sid)
+
+    forked_desk, forked_baseline = deepcopy(cloned_checkpoints[-1])
+    forked_desk.env = await store.create_forked_envelope(
+        forked_desk.env,
+        source_session_id=sid,
+        source_version=source_version,
+    )
+    cloned_checkpoints[-1] = deepcopy((forked_desk, forked_baseline))
+
+    forked_history = deepcopy(session.history[: body.turn_index])
+    for entry in forked_history:
+        if isinstance(entry.get("state"), dict):
+            entry["state"]["session_id"] = forked_sid
+
+    forked = Session(
+        forked_sid,
+        store,
+        desk=forked_desk,
+        baseline=forked_baseline,
+        history=forked_history,
+        checkpoints=cloned_checkpoints,
+    )
+    request.app.state.sessions[forked_sid] = forked
+    return {
+        "session_id": forked_sid,
+        "forked_from": sid,
+        "forked_at_turn": body.turn_index,
+        "state": forked_desk.env,
+        "history": forked_history,
+        "orders": _user_orders(forked_desk),
+        "faults": dict(forked_desk.tools.db.fault_rules),
+    }
+
+
+@app.get("/api/sessions/{sid}/faults")
+async def get_faults(sid: str, session: LiveSession):
+    return {
+        "session_id": sid,
+        "faults": dict(session.desk.tools.db.fault_rules),
+        "supported_tools": list(SUPPORTED_FAULT_TOOLS),
+        "modes": list(FAULT_MODES),
+    }
+
+
+@app.post("/api/sessions/{sid}/faults")
+async def set_fault(sid: str, session: LiveSession, body: FaultInjectionRequest):
+    if body.tool_name not in SUPPORTED_FAULT_TOOLS:
+        raise HTTPException(400, f"不支持故障注入的沙盒工具: {body.tool_name}")
+    active_faults = session.set_fault(body.tool_name, body.mode)
+    return {
+        "session_id": sid,
+        "tool_name": body.tool_name,
+        "mode": body.mode,
+        "faults": active_faults,
+        "supported_tools": list(SUPPORTED_FAULT_TOOLS),
+        "modes": list(FAULT_MODES),
+    }
 
 
 @app.post("/api/sessions/{sid}/wrap-up")
@@ -214,9 +470,44 @@ async def turn(session: LiveSession, body: Incoming, stream: bool = False):
 
 @app.get("/api/benchmark")
 def benchmark():
-    return json.loads((REPORTS / "benchmark.json").read_text())
+    return _read_report_json("benchmark.json")
 
 
 @app.get("/api/training")
 def training():
-    return json.loads((REPORTS / "training.json").read_text())
+    return _read_report_json("training.json")
+
+
+@app.get("/api/chain-attribution")
+def chain_attribution():
+    return _read_report_json("chain_attribution.json")
+
+
+@app.get("/api/protocol-comparison")
+def protocol_comparison():
+    return _read_report_json("protocol_comparison.json")
+
+
+@app.get("/api/crash-recovery")
+def crash_recovery():
+    return _read_report_json("crash_recovery.json")
+
+
+@app.get("/api/compact-dsl")
+def compact_dsl_report():
+    return _cached_compact_dsl_report()
+
+
+@app.get("/{full_path:path}", include_in_schema=False)
+async def serve_spa(full_path: str):
+    if full_path == "api" or full_path.startswith("api/"):
+        raise HTTPException(404, "API route not found.")
+    index_file = WEB_DIST / "index.html"
+    if not index_file.is_file():
+        raise HTTPException(404, "Frontend dist not built.")
+    if full_path:
+        dist_root = WEB_DIST.resolve()
+        candidate = (dist_root / full_path).resolve()
+        if candidate.is_relative_to(dist_root) and candidate.is_file():
+            return FileResponse(candidate)
+    return FileResponse(index_file)
