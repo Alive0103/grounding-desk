@@ -1,0 +1,24 @@
+{
+  "seed": 314159,
+  "teacher": "DeterministicHybridDUCompiler",
+  "train": {
+    "rows": 1200,
+    "mix": {
+      "request": 480,
+      "context": 240,
+      "safety": 180,
+      "revision": 300
+    },
+    "sha256": "ea7e41ba0889164ed17ac639fa784d418b59aec4c23e9da18518cf0227fdb704"
+  },
+  "heldout": {
+    "rows": 120,
+    "mix": {
+      "context": 24,
+      "request": 48,
+      "revision": 30,
+      "safety": 18
+    },
+    "sha256": "148e6d746a049883fb9164ae844d7a88b8b2a9424c40b8d94046b30198fe19f8"
+  }
+}
