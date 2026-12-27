@@ -133,7 +133,25 @@ interface ContextDecision {
   conflict_exact: boolean
 }
 
+interface JourneyTrial {
+  strict_pass: boolean
+  db_consistent: boolean
+  failures: string[]
+  writes: Array<{ tool: string; receipt: string }>
+  replies: string[]
+  events_by_turn: string[][]
+  calls: Array<{ turn: number; utterance: string; output: string; rejection?: string }>
+}
+
+export interface Journey extends Record<'base' | 'v1' | 'v2', JourneyTrial> {
+  id: string
+  title: string
+  expected: string[]
+  turns: string[]
+}
+
 export interface Study {
+  journeys?: Journey[]
   splits: Array<{
     name: 'multi-turn' | 'original'
     n: number

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ChevronLeft, ChevronRight } from '@lucide/vue'
+import CasePicker from './CasePicker.vue'
 import type { Study } from './api'
+import JourneyReplay from './JourneyReplay.vue'
 import ModelDecision from './ModelDecision.vue'
 import { t } from './locale'
 
@@ -30,7 +31,8 @@ const intents = computed<Record<string, string>>(() => ({
 </script>
 
 <template>
-  <section v-if="view === 'splits'" class="study panel report">
+  <JourneyReplay v-if="view === 'journeys' && study.journeys" :journeys="study.journeys" />
+  <section v-else-if="view === 'splits'" class="study panel report">
     <h2>{{ t('整组留出集 · 指令完全匹配', 'Full held-out sets · Exact AST match') }}</h2>
     <p>{{ t('基座与两代适配器分别批量处理相同的输入。每题的动作和槽位补丁全部匹配才计入。训练详情中逐条生成的样本另行统计。',
       'Each model decodes the same prompts in batches. Both commands and slot patches must match. The serial samples in run details are scored separately.') }}</p>
@@ -84,13 +86,8 @@ const intents = computed<Record<string, string>>(() => ({
   <section v-else class="study panel report">
     <div class="tools">
       <h2>{{ t('加入失效旧例前后的决策', 'Decisions with an obsolete example') }}</h2>
-      <div class="tools ml picker">
-        <button :aria-label="t('上一题', 'Previous case')" :disabled="!example" @click="example--"><ChevronLeft /></button>
-        <select v-model="example" :aria-label="t('选择旧例干扰题', 'Choose a context case')">
-          <option v-for="(row, i) in study.context" :key="row.id" :value="i">{{ i + 1 }} · {{ row.id }} · {{ row.user }}</option>
-        </select>
-        <button :aria-label="t('下一题', 'Next case')" :disabled="example === study.context.length - 1" @click="example++"><ChevronRight /></button>
-      </div>
+      <CasePicker v-model="example" :label="t('选择旧例干扰题', 'Choose a context case')"
+        :options="study.context.map((row, i) => [i + 1, row.id, row.user].join(' · '))" />
     </div>
     <p>{{ t(`仅统计两代模型在两种条件下都已完成的 ${study.context.length} 题。动作与补丁必须同时匹配。加入旧例也会改变提示长度，不能单独归因于旧例内容。`,
       `Counts cover the ${study.context.length} cases completed by both models under both conditions. Commands and patches must both match. The added example also changes prompt length.`) }}</p>
@@ -136,8 +133,6 @@ article { padding: 17px; background: var(--bg); border: 1px solid var(--line); b
 .matrix-head { color: var(--muted); font-size: 13px; border-top: none }
 .stage small { display: block; margin-top: 4px }
 .mobile { display: none }
-.picker { max-width: 52%; flex-wrap: nowrap }
-select { width: 350px; background: var(--raised); color: var(--text); border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: 13px; padding: 7px; text-overflow: ellipsis }
 .fact { display: grid; grid-template-columns: minmax(95px, 12%) 1fr; gap: 9px; overflow-wrap: anywhere }
 .fact + .fact { margin-top: 9px }
 .fact code { color: #ffc876 }
@@ -149,8 +144,6 @@ select { width: 350px; background: var(--raised); color: var(--text); border: 1p
   .stage { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline }
   .stage small { margin: 0 }
   .mobile { display: block; font-size: 12px; margin-bottom: 4px }
-  .picker { max-width: 100%; width: 100% }
-  select { flex: 1 }
   .score { grid-template-columns: 34px 1fr 68px 46px; gap: 5px }
   .score .mono { font-size: 11px }
   article { padding: 12px }

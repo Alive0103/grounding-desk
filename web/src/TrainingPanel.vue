@@ -9,10 +9,11 @@ const props = defineProps<{ report: TrainingReport }>()
 const selected = ref('v1')
 const view = ref<'detail' | keyof Study>('detail')
 const sections = computed(() => ([
+  ['journeys', t('交易回放', 'Transaction replays')],
   ['splits', t('整组留出集', 'Full held-out sets')],
   ['short', t('短句判定', 'Short replies')],
   ['context', t('旧例干扰', 'Obsolete examples')],
-] as const).filter(([name]) => props.report.study?.[name].length))
+] as const).filter(([name]) => props.report.study?.[name]?.length))
 const index = ref(0)
 const compare = ref(false)
 const runs = computed(() => [
