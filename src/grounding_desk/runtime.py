@@ -26,6 +26,13 @@ from .memory.output_auditor import OutputGroundingAuditor
 from .memory.receipt_ledger import ReceiptLedgerManager
 from .sandbox.domain_db import SandboxCommerceDB, normalize_carrier_code
 from .sandbox.tools import ScopedSandboxToolExecutor
+from .storage.crash_reconciler import (
+    DurableOperationLedger,
+    DurableOperationRecord,
+    OperationLedgerState,
+    OperationReconciler,
+    WriteStepSpec,
+)
 
 ORDER = re.compile(r"\bORD-[A-Z0-9_-]{3,24}\b", re.ASCII | re.I)
 HUMAN = {SessionOwnership.QUEUING_HUMAN, SessionOwnership.HUMAN_ACTIVE}
@@ -56,7 +63,8 @@ class GroundingDesk:
     supports_burst_coalescing = True
 
     def __init__(self, db: SandboxCommerceDB, authenticated_user_id: str = "usr_44810",
-                 session_id: str = "demo", compiler: BaseDUCompiler | None = None):
+                 session_id: str = "demo", compiler: BaseDUCompiler | None = None,
+                 durable_ledger: DurableOperationLedger | None = None):
         self.env = SessionEnvelope(session_id=session_id, authenticated_user_id=authenticated_user_id)
         self.tools = ScopedSandboxToolExecutor(db, default_session_id=session_id)
         self.compiler = compiler or DeterministicHybridDUCompiler()
@@ -74,6 +82,9 @@ class GroundingDesk:
         self.issued: set[str] = set()
         self.critical_write_locked: bool = False
         self._shielded_write_keys: set[str] = set()
+        self.durable_ledger: DurableOperationLedger | None = durable_ledger
+        self.in_flight_authorized_op: dict[str, Any] | None = None
+        self._pending_delivery_wal_ops: list[DurableOperationRecord] = []
 
     def seed_stale_memories(self, memories: list[str]) -> None:
         """Filter candidate long-term memories through the 3-Filter + 5-Redline SoT Admission Gate."""
@@ -88,6 +99,197 @@ class GroundingDesk:
             else:
                 self.rejected_stale_memories.append(verdict)
 
+    @staticmethod
+    def _build_write_steps_from_quote(
+        frame: Any,
+        action_name: str,
+        idempotency_key: str,
+    ) -> list[WriteStepSpec]:
+        quote = dict(frame.derived_validation.get("quote", {}))
+        params = dict(quote.get("params", {}))
+        pickup = params.pop("pickup", None)
+        oid = frame.positive_slot_values().get("order_id")
+        steps = [
+            WriteStepSpec(
+                action_name=action_name,
+                order_id=oid,
+                idempotency_key=idempotency_key,
+                intended_params={"order_id": oid, **params} if oid else params,
+            )
+        ]
+        if action_name == "execute_refund" and pickup:
+            steps.append(
+                WriteStepSpec(
+                    action_name="book_return_pickup",
+                    order_id=oid,
+                    idempotency_key=idempotency_key,
+                    intended_params={"order_id": oid, **pickup} if oid else dict(pickup),
+                )
+            )
+        return steps
+
+    def _execute_with_optional_wal(
+        self,
+        frame: Any,
+        action_name: str,
+        idempotency_key: str,
+        state_version: int,
+        pre_persisted_ops: list[DurableOperationRecord] | None = None,
+    ) -> Action:
+        """Execute a confirmed 2PC write and record WAL transitions when `durable_ledger` is attached."""
+        wal_ops: list[DurableOperationRecord] = list(pre_persisted_ops or [])
+        if self.durable_ledger is not None and not wal_ops:
+            steps = self._build_write_steps_from_quote(frame, action_name, idempotency_key)
+            wal_ops = self.durable_ledger.persist_intent_plan_sync(
+                session_id=self.env.session_id,
+                authenticated_user_id=self.env.authenticated_user_id,
+                frame_id=frame.frame_id,
+                state_version=state_version,
+                writer_epoch=self.env.active_turn_epoch,
+                steps=steps,
+            )
+
+        if self.durable_ledger is not None and wal_ops:
+            wal_ops = [
+                self.durable_ledger.transition_state_sync(
+                    op.op_id, OperationLedgerState.DISPATCHED_UNCERTAIN
+                )
+                if op.status == OperationLedgerState.INTENT_PERSISTED
+                else op
+                for op in wal_ops
+            ]
+
+        action = execute(self.env, self.tools, idempotency_key)
+
+        if self.durable_ledger is not None and wal_ops:
+            if action.requires_confirmation:
+                # Re-pricing detected mid-quote store change -> require fresh consent
+                for op in wal_ops:
+                    self.durable_ledger.transition_state_sync(
+                        op.op_id,
+                        OperationLedgerState.COMPENSATED_FAILED,
+                        reply_text=action.reply,
+                        error_detail="QUOTE_TERMS_CHANGED_RECONFIRM_REQUIRED",
+                    )
+                return action
+
+            settled_ops: list[DurableOperationRecord] = []
+            all_committed = True
+            for op in wal_ops:
+                matched_rcp = next(
+                    (
+                        r
+                        for r in action.receipts
+                        if r.tool_name == op.action_name
+                        and r.idempotency_key == op.idempotency_key
+                    ),
+                    None,
+                )
+                matched_ev = next(
+                    (
+                        ev
+                        for ev in action.events
+                        if matched_rcp is not None and ev.receipt_no in matched_rcp.entity_refs
+                    ),
+                    action.events[0] if len(wal_ops) == 1 and action.events else None,
+                )
+                if matched_rcp is not None and matched_rcp.provenance == "TOOL_VERIFIED":
+                    p_no = OperationReconciler._extract_provider_receipt_no(
+                        op.action_name, matched_rcp, matched_ev
+                    )
+                    updated_op = self.durable_ledger.transition_state_sync(
+                        op.op_id,
+                        OperationLedgerState.PROVIDER_COMMITTED,
+                        receipt=matched_rcp,
+                        event=matched_ev,
+                        provider_receipt_no=p_no,
+                    )
+                    settled_ops.append(updated_op)
+                else:
+                    all_committed = False
+                    err_code = (
+                        matched_rcp.error_code
+                        if matched_rcp is not None and matched_rcp.error_code
+                        else "WRITE_STEP_NOT_COMMITTED"
+                    )
+                    self.durable_ledger.transition_state_sync(
+                        op.op_id,
+                        OperationLedgerState.COMPENSATED_FAILED,
+                        receipt=matched_rcp,
+                        reply_text=action.reply,
+                        error_detail=err_code,
+                    )
+
+            if all_committed and settled_ops:
+                self._pending_delivery_wal_ops.extend(
+                    self.durable_ledger.transition_state_sync(
+                        op.op_id,
+                        OperationLedgerState.SESSION_COMMITTED,
+                        reply_text=action.reply,
+                    )
+                    for op in settled_ops
+                )
+        return action
+
+    def authorize_in_flight_write(
+        self,
+        approval_utterance: str,
+    ) -> list[DurableOperationRecord]:
+        """Explicitly authorize and stage an active 2PC quote as an in-flight write operation.
+
+        Strictly requires an explicit `WRITE_APPROVALS` token or issued `CONFIRM_ACTION` button
+        payload. Weak backchannels (`"嗯"`, `"好"`, `"可以"`) or unquoted frames are rejected.
+        """
+        text = approval_utterance.strip()
+        is_explicit_consent = text.rstrip("。！!") in WRITE_APPROVALS or (
+            text.startswith(BUTTON_PREFIX)
+            and text in self.issued
+            and json.loads(text[len(BUTTON_PREFIX) :]).get("action") == "CONFIRM_ACTION"
+        )
+        if not is_explicit_consent:
+            raise ValueError("In-flight write requires explicit WRITE_APPROVALS or issued CONFIRM_ACTION button.")
+
+        frame = self.env.active_frame
+        if frame is None or frame.pending_confirmation is None:
+            raise ValueError("No active 2PC PendingConfirmation available to authorize.")
+        if frame.pending_confirmation.bound_state_version != self.env.state_version:
+            raise ValueError("PendingConfirmation bound_state_version is stale.")
+
+        verification = self.reducer.confirmation_gate.verify_and_consume_confirmation(
+            self.env, frame
+        )
+        if not verification.approved or not verification.idempotency_key or not verification.consumed_confirmation:
+            raise ValueError(f"2PC confirmation rejected: {verification.reason}")
+
+        pc = verification.consumed_confirmation
+        frame_oid = frame.positive_slot_values().get("order_id")
+        wal_ops: list[DurableOperationRecord] = []
+        if self.durable_ledger is not None:
+            steps = self._build_write_steps_from_quote(frame, pc.action_name, verification.idempotency_key)
+            wal_ops = self.durable_ledger.persist_intent_plan_sync(
+                session_id=self.env.session_id,
+                authenticated_user_id=self.env.authenticated_user_id,
+                frame_id=frame.frame_id,
+                state_version=self.env.state_version,
+                writer_epoch=self.env.active_turn_epoch + 1,
+                steps=steps,
+            )
+            wal_ops = [
+                self.durable_ledger.transition_state_sync(
+                    op.op_id, OperationLedgerState.DISPATCHED_UNCERTAIN
+                )
+                for op in wal_ops
+            ]
+
+        self.in_flight_authorized_op = {
+            "frame_id": frame.frame_id,
+            "order_id": frame_oid,
+            "action_name": pc.action_name,
+            "idempotency_key": verification.idempotency_key,
+            "state_version": self.env.state_version,
+            "wal_ops": wal_ops,
+        }
+        return wal_ops
     @property
     def ownership(self):
         return self.env.ownership
@@ -198,8 +400,13 @@ class GroundingDesk:
             return self._general(text, du)
         gate = self.reducer.confirmation_gate
         confirmed = result.confirmation_result
-        if confirmed and confirmed.approved:
-            action = execute(env, self.tools, confirmed.idempotency_key)
+        if confirmed and confirmed.approved and confirmed.consumed_confirmation:
+            action = self._execute_with_optional_wal(
+                frame,
+                confirmed.consumed_confirmation.action_name,
+                confirmed.idempotency_key,
+                version,
+            )
         else:
             gate.reject_confirmation(frame)
             action = prepare(env, self.tools, text)
@@ -248,36 +455,81 @@ class GroundingDesk:
         version: int,
         extra_audit_codes: list[str],
     ) -> tuple[list[ToolReceipt], list[BusinessEvent]]:
-        """Complete an already-authorized 2PC commit under `critical_write_locked` shield before barge-in."""
+        """Complete ONLY an already-authorized & persisted in-flight write under `critical_write_locked` shield.
+
+        NEVER consumes or executes an unapproved `pending_confirmation` quote sitting in
+        `AWAITING_CONFIRM`! If no explicit `WRITE_APPROVALS` authorization has been staged in
+        `self.in_flight_authorized_op` (or persisted as `INTENT_PERSISTED` / `DISPATCHED_UNCERTAIN`
+        in `self.durable_ledger`), returns zero side effects and leaves the order untouched.
+        """
         env = self.env
-        frame = env.active_frame
-        if frame is None or frame.pending_confirmation is None:
+        auth_op = self.in_flight_authorized_op
+
+        # Check attached DurableOperationLedger if an authorized op was persisted prior to worker handoff
+        if auth_op is None and self.durable_ledger is not None:
+            incomplete = [
+                op
+                for op in self.durable_ledger.list_session_operations_sync(
+                    env.session_id, only_incomplete=True
+                )
+                if op.status
+                in (
+                    OperationLedgerState.INTENT_PERSISTED,
+                    OperationLedgerState.DISPATCHED_UNCERTAIN,
+                )
+            ]
+            if incomplete:
+                first_op = incomplete[0]
+                auth_op = {
+                    "frame_id": first_op.frame_id,
+                    "order_id": first_op.order_id,
+                    "action_name": first_op.action_name,
+                    "idempotency_key": first_op.idempotency_key,
+                    "state_version": first_op.state_version,
+                    "wal_ops": incomplete,
+                }
+
+        if auth_op is None:
+            # Frame is merely collecting slots or sitting in unapproved AWAITING_CONFIRM:
+            # refuse to auto-execute any write, and clear unapproved confirmation on barge-in.
+            if env.active_frame and env.active_frame.pending_confirmation is not None:
+                self.reducer.confirmation_gate.reject_confirmation(env.active_frame)
             return [], []
 
-        frame_oid = frame.positive_slot_values().get("order_id")
-        if interrupted_draft_order_id and frame_oid and frame_oid != interrupted_draft_order_id:
+        target_oid = auth_op.get("order_id")
+        if interrupted_draft_order_id and target_oid and target_oid != interrupted_draft_order_id:
             return [], []
 
-        pc = frame.pending_confirmation
-        write_key = f"{pc.action_name}:{frame_oid or frame.frame_id}:{pc.idempotency_key}"
+        frame = next(
+            (f for f in env.frame_stack if f.frame_id == auth_op["frame_id"]),
+            env.active_frame,
+        )
+        if frame is None:
+            self.in_flight_authorized_op = None
+            return [], []
+
+        write_key = f"{auth_op['action_name']}:{target_oid or frame.frame_id}:{auth_op['idempotency_key']}"
         if write_key in self._shielded_write_keys:
+            self.in_flight_authorized_op = None
             extra_audit_codes.append("DUPLICATE_IN_FLIGHT_WRITE_REJECTED")
-            return [], []
-
-        verification = self.reducer.confirmation_gate.verify_and_consume_confirmation(env, frame)
-        if not verification.approved or not verification.idempotency_key:
             return [], []
 
         self.critical_write_locked = True
         self._shielded_write_keys.add(write_key)
         try:
-            committed = execute(env, self.tools, verification.idempotency_key)
+            committed = self._execute_with_optional_wal(
+                frame,
+                auth_op["action_name"],
+                auth_op["idempotency_key"],
+                auth_op.get("state_version", version),
+                pre_persisted_ops=auth_op.get("wal_ops"),
+            )
             for rcp in committed.receipts:
                 if rcp.tool_name != "crm_human_wrap_up_writeback":
                     self.ledger.record_receipt(rcp)
             if committed.done:
                 verified = any(
-                    (frame_oid in r.entity_refs) and r.provenance == "TOOL_VERIFIED"
+                    (target_oid in r.entity_refs) and r.provenance == "TOOL_VERIFIED"
                     for r in committed.receipts
                 )
                 outcome = self.reducer.pop_frame_with_decay(
@@ -292,6 +544,7 @@ class GroundingDesk:
             extra_audit_codes.append("CRITICAL_WRITE_SHIELDED_COMMIT")
             return committed.receipts, committed.events
         finally:
+            self.in_flight_authorized_op = None
             self.critical_write_locked = False
 
     def step(self, user_utterance: str, *, barge_in: bool = False,
@@ -389,6 +642,14 @@ class GroundingDesk:
                 self.reducer.confirmation_gate.reject_confirmation(env.active_frame)
         self.issued = {b["payload"] for b in action.buttons}
         self.history.append({"role": "assistant", "content": audit.final_reply})
+        if self.durable_ledger is not None and self._pending_delivery_wal_ops:
+            for op in self._pending_delivery_wal_ops:
+                self.durable_ledger.transition_state_sync(
+                    op.op_id,
+                    OperationLedgerState.REPLY_DELIVERED,
+                    reply_text=audit.final_reply,
+                )
+            self._pending_delivery_wal_ops.clear()
         env.state_version = version
         env.last_updated_ts = time.time()
         merged_audit_codes = list(dict.fromkeys([*extra_audit_codes, *audit.violation_codes]))

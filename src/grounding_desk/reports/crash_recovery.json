@@ -1,14 +1,16 @@
 {
   "research_question": "RQ3: Durable Write-Ahead Operation Ledger & 4-Cut-Point Crash Reconciliation",
+  "verification_level": "LEVEL_A_SANDBOX_CUTPOINT_INJECTION",
   "seed": 42,
   "total_trials": 100,
+  "cut_4_client_retry_count": 25,
   "duplicate_effects": 0,
   "orphan_receipts": 0,
   "unresolved_states": 0,
   "recovered_trials": 100,
   "recovery_rate": 1.0,
-  "mean_recovery_ms": 2.101,
-  "p95_recovery_ms": 3.408,
+  "mean_recovery_ms": 2.046,
+  "p95_recovery_ms": 3.229,
   "per_cut_point": {
     "CUT_1_BEFORE_DISPATCH": {
       "trials": 25,
@@ -18,8 +20,9 @@
       "unresolved_states": 0,
       "provider_probes_matched": 0,
       "retried_dispatches": 31,
+      "client_retry_count": 0,
       "recovery_rate": 1.0,
-      "mean_recovery_ms": 2.563
+      "mean_recovery_ms": 2.481
     },
     "CUT_2_AFTER_PROVIDER_ACCEPT_BEFORE_RECEIPT_SAVE": {
       "trials": 25,
@@ -29,8 +32,9 @@
       "unresolved_states": 0,
       "provider_probes_matched": 25,
       "retried_dispatches": 5,
+      "client_retry_count": 0,
       "recovery_rate": 1.0,
-      "mean_recovery_ms": 2.262
+      "mean_recovery_ms": 2.069
     },
     "CUT_3_AFTER_RECEIPT_BEFORE_SESSION_CAS": {
       "trials": 25,
@@ -40,8 +44,9 @@
       "unresolved_states": 0,
       "provider_probes_matched": 0,
       "retried_dispatches": 5,
+      "client_retry_count": 0,
       "recovery_rate": 1.0,
-      "mean_recovery_ms": 2.122
+      "mean_recovery_ms": 1.95
     },
     "CUT_4_AFTER_SESSION_CAS_BEFORE_REPLY": {
       "trials": 25,
@@ -51,8 +56,9 @@
       "unresolved_states": 0,
       "provider_probes_matched": 0,
       "retried_dispatches": 0,
+      "client_retry_count": 25,
       "recovery_rate": 1.0,
-      "mean_recovery_ms": 1.456
+      "mean_recovery_ms": 1.683
     }
   }
 }

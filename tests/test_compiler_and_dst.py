@@ -359,7 +359,8 @@ def test_08_context_dependent_grounding_of_bare_affirmation_three_contexts() -> 
     assert res_slot_cfm.patches[0].slot_key == "order_id"
     assert res_slot_cfm.patches[0].value == "ORD-8801"
 
-    # Context 3: 2PC AWAITING_CONFIRM -> "嗯" emits DialogueAction.CONFIRM_ACTION
+    # Context 3: 2PC AWAITING_CONFIRM -> weak "嗯" only refreshes/continues (refuses auto-write!),
+    # whereas explicit WRITE_APPROVALS token "确认" emits DialogueAction.CONFIRM_ACTION.
     env3 = make_env()
     f3 = reducer.push_frame(env3, "cancel_existing_order", registry, has_explicit_order_id=True)
     reducer.apply_patches(
@@ -368,7 +369,12 @@ def test_08_context_dependent_grounding_of_bare_affirmation_three_contexts() -> 
         registry,
     )
     gate.issue_confirmation(env3, f3, "cancel_order", {"order_id": "ORD-7711"}, "确认取消订单 ORD-7711")
-    res_2pc = compiler.compile("嗯", env3)
+    res_weak = compiler.compile("嗯", env3)
+    assert len(res_weak.commands) == 1
+    assert res_weak.commands[0].action == DialogueAction.CONTINUE_FLOW
+    assert res_weak.patches == []
+
+    res_2pc = compiler.compile("确认", env3)
     assert len(res_2pc.commands) == 1
     assert res_2pc.commands[0].action == DialogueAction.CONFIRM_ACTION
     assert res_2pc.patches == []

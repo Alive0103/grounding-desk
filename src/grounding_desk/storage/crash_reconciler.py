@@ -8,15 +8,10 @@ Lifecycle states in SQLite WAL table `durable_write_operations` (uniquely keyed 
     `INTENT_PERSISTED` -> `DISPATCHED_UNCERTAIN` -> `PROVIDER_COMMITTED`
     -> `SESSION_COMMITTED` -> `REPLY_DELIVERED`  (or `COMPENSATED_FAILED`)
 
-Exercises and deterministically heals all 4 Crash Cut Points:
-1. `CUT_1_BEFORE_DISPATCH`: Process crashes after persisting intent WAL, before external tool call.
-2. `CUT_2_AFTER_PROVIDER_ACCEPT_BEFORE_RECEIPT_SAVE`: Provider DB committed mutation, caller crashed
-   before saving `ToolReceipt` to session store.
-3. `CUT_3_AFTER_RECEIPT_BEFORE_SESSION_CAS`: `ToolReceipt` saved, crashed before `SessionEnvelope`
-   CAS commit (or right between write #1 `execute_refund` and write #2 `book_return_pickup` in a
-   composite 2-write transaction!).
-4. `CUT_4_AFTER_SESSION_CAS_BEFORE_REPLY`: Provider, receipts, and session CAS all committed, crashed
-   before reply reached client, and client retries the exact same `"确认提交"` turn.
+Supports three verification tiers:
+- Level A: Controlled 4-Cut-Point chaos fault injection (`CUT_1`..`CUT_4`, 100 trials).
+- Level B: Synchronous write-ahead logging directly wired into `GroundingDesk.step(...)`.
+- Level C: Multi-process `os._exit(9)` crash recovery across disk-backed SQLite WAL + provider state.
 """
 
 from __future__ import annotations
@@ -24,11 +19,12 @@ from __future__ import annotations
 import asyncio
 import json
 import random
+import sqlite3
 import tempfile
 import time
 import uuid
 from collections.abc import AsyncIterator, Sequence
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from enum import Enum
 from pathlib import Path
 from typing import Any
@@ -41,7 +37,6 @@ from grounding_desk.contracts import (
     ConstraintAwareSlotEntry,
     DialogueFrame,
     FrameStatus,
-    SessionEnvelope,
     SlotSource,
     ToolReceipt,
 )
@@ -67,6 +62,7 @@ CREATE TABLE IF NOT EXISTS durable_write_operations (
     idempotency_key TEXT NOT NULL,
     intended_params_json TEXT NOT NULL,
     status TEXT NOT NULL,
+    state_history_json TEXT NOT NULL DEFAULT '[]',
     receipt_id TEXT,
     provider_receipt_no TEXT,
     receipt_json TEXT,
@@ -180,7 +176,6 @@ class CrashCutPointInjector:
         """Raise `SimulatedCrashError` if armed for `(point, step_index)`."""
         if not self._armed or self.cut_point != point:
             return
-        # Session-level cut points (after all steps finish) ignore step_index if step_index == -1
         if step_index >= 0 and step_index != self.target_step_index:
             return
         self.trigger_count += 1
@@ -220,6 +215,7 @@ class DurableOperationRecord(BaseModel):
     idempotency_key: str
     intended_params: dict[str, Any] = Field(default_factory=dict)
     status: OperationLedgerState
+    state_history: list[OperationLedgerState] = Field(default_factory=list)
     receipt_id: str | None = None
     provider_receipt_no: str | None = None
     receipt: ToolReceipt | None = None
@@ -263,7 +259,13 @@ class ReconciliationResult(BaseModel):
 
 
 class DurableOperationLedger:
-    """SQLite WAL write-ahead operation ledger keyed by `(session_id, frame_id, state_version, action_name, idempotency_key)`."""
+    """SQLite WAL write-ahead operation ledger supporting both async and sync runtime callers.
+
+    Uniquely keyed by `(session_id, frame_id, state_version, action_name, idempotency_key)`.
+    When initialized without a file path (`db_path=None` or `":memory:"` and `store=None`),
+    uses a shared-cache SQLite in-memory URI so synchronous `GroundingDesk.step(...)` and
+    asynchronous `OperationReconciler` share the exact same in-memory WAL table cleanly.
+    """
 
     def __init__(
         self,
@@ -271,13 +273,67 @@ class DurableOperationLedger:
         *,
         db_path: str | Path | None = None,
     ) -> None:
-        if store is None and db_path is None:
-            db_path = ":memory:"
         self._store = store
-        self._db_path = str(db_path) if db_path is not None else (store.db_path if store else ":memory:")
+        self._use_uri = False
+        if store is not None:
+            self._db_path = store.db_path
+            self._use_uri = self._db_path.startswith("file:")
+        else:
+            raw_path = str(db_path) if db_path is not None else ":memory:"
+            if raw_path == ":memory:":
+                self._db_path = f"file:gdesk_wal_{uuid.uuid4().hex}?mode=memory&cache=shared"
+                self._use_uri = True
+            else:
+                self._db_path = raw_path
+                self._use_uri = raw_path.startswith("file:")
+
         self._own_conn: aiosqlite.Connection | None = None
+        self._sync_anchor_conn: sqlite3.Connection | None = None
         self._own_lock = asyncio.Lock()
         self._initialized = False
+        self._sync_initialized = False
+
+    @property
+    def db_path(self) -> str:
+        return self._db_path
+
+    def _ensure_sync_conn(self) -> sqlite3.Connection:
+        """Open or return a synchronous `sqlite3.Connection` for `GroundingDesk` runtime calls."""
+        if self._sync_anchor_conn is not None and self._sync_initialized:
+            return self._sync_anchor_conn
+        if self._store is not None and self._store._is_memory_db() and not self._use_uri:
+            raise RuntimeError(
+                "For synchronous GroundingDesk WAL logging in memory, pass DurableOperationLedger() "
+                "or a file-backed SQLiteCASStore path."
+            )
+        conn = sqlite3.connect(
+            self._db_path,
+            timeout=5.0,
+            isolation_level=None,
+            uri=self._use_uri,
+            check_same_thread=False,
+        )
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA busy_timeout = 5000;")
+        if not self._use_uri and self._db_path != ":memory:":
+            conn.execute("PRAGMA journal_mode = WAL;")
+            conn.execute("PRAGMA synchronous = NORMAL;")
+        conn.executescript(DURABLE_OPERATIONS_DDL_SQL)
+        self._sync_anchor_conn = conn
+        self._sync_initialized = True
+        return conn
+
+    @contextmanager
+    def _sync_write_tx(self):
+        conn = self._ensure_sync_conn()
+        conn.execute("BEGIN IMMEDIATE;")
+        try:
+            yield conn
+        except BaseException:
+            conn.execute("ROLLBACK;")
+            raise
+        else:
+            conn.execute("COMMIT;")
 
     async def initialize(self) -> None:
         if self._store is not None:
@@ -287,13 +343,19 @@ class DurableOperationLedger:
             self._initialized = True
             return
 
+        if self._use_uri and self._sync_anchor_conn is None:
+            # Keep an anchor connection alive so shared-cache in-memory DB persists across calls
+            self._ensure_sync_conn()
+
         async with self._own_lock:
             if self._initialized and self._own_conn is not None:
                 return
-            conn = await aiosqlite.connect(self._db_path, isolation_level=None)
+            conn = await aiosqlite.connect(
+                self._db_path, isolation_level=None, uri=self._use_uri
+            )
             conn.row_factory = aiosqlite.Row
             await conn.execute("PRAGMA busy_timeout = 5000;")
-            if self._db_path != ":memory:" and "mode=memory" not in self._db_path:
+            if not self._use_uri and self._db_path != ":memory:":
                 await conn.execute("PRAGMA journal_mode = WAL;")
                 await conn.execute("PRAGMA synchronous = NORMAL;")
             await conn.executescript(DURABLE_OPERATIONS_DDL_SQL)
@@ -301,6 +363,10 @@ class DurableOperationLedger:
             self._initialized = True
 
     async def close(self) -> None:
+        if self._sync_anchor_conn is not None:
+            self._sync_anchor_conn.close()
+            self._sync_anchor_conn = None
+            self._sync_initialized = False
         if self._store is not None:
             self._initialized = False
             return
@@ -309,6 +375,12 @@ class DurableOperationLedger:
                 await self._own_conn.close()
                 self._own_conn = None
             self._initialized = False
+
+    def close_sync(self) -> None:
+        if self._sync_anchor_conn is not None:
+            self._sync_anchor_conn.close()
+            self._sync_anchor_conn = None
+            self._sync_initialized = False
 
     @asynccontextmanager
     async def _write_tx(self) -> AsyncIterator[aiosqlite.Connection]:
@@ -344,9 +416,15 @@ class DurableOperationLedger:
             yield self._own_conn
 
     @staticmethod
-    def _row_to_record(row: aiosqlite.Row) -> DurableOperationRecord:
+    def _row_to_record(row: Any) -> DurableOperationRecord:
         rcp_json = row["receipt_json"]
         ev_json = row["event_json"]
+        raw_hist = json.loads(row["state_history_json"]) if row["state_history_json"] else []
+        state_hist = [OperationLedgerState(s) for s in raw_hist]
+        cur_state = OperationLedgerState(row["status"])
+        if not state_hist or state_hist[-1] != cur_state:
+            if cur_state not in state_hist:
+                state_hist.append(cur_state)
         return DurableOperationRecord(
             op_id=row["op_id"],
             composite_group_id=row["composite_group_id"],
@@ -361,7 +439,8 @@ class DurableOperationLedger:
             order_id=row["order_id"],
             idempotency_key=row["idempotency_key"],
             intended_params=json.loads(row["intended_params_json"]),
-            status=OperationLedgerState(row["status"]),
+            status=cur_state,
+            state_history=state_hist,
             receipt_id=row["receipt_id"],
             provider_receipt_no=row["provider_receipt_no"],
             receipt=ToolReceipt.model_validate_json(rcp_json) if rcp_json else None,
@@ -371,6 +450,182 @@ class DurableOperationLedger:
             created_at_ts=float(row["created_at_ts"]),
             updated_at_ts=float(row["updated_at_ts"]),
         )
+
+    # ------------------------------------------------------------------
+    # Synchronous WAL API (for synchronous `GroundingDesk.step` wiring)
+    # ------------------------------------------------------------------
+
+    def persist_intent_plan_sync(
+        self,
+        *,
+        session_id: str,
+        authenticated_user_id: str,
+        frame_id: str,
+        state_version: int,
+        writer_epoch: int,
+        steps: Sequence[WriteStepSpec],
+        composite_group_id: str | None = None,
+    ) -> list[DurableOperationRecord]:
+        if not steps:
+            raise ValueError("steps must contain at least one WriteStepSpec")
+        group_id = composite_group_id or f"grp_{session_id}_{frame_id}_v{state_version}"
+        now_ts = time.time()
+        total = len(steps)
+        records: list[DurableOperationRecord] = []
+        init_hist = json.dumps([OperationLedgerState.INTENT_PERSISTED.value])
+
+        with self._sync_write_tx() as conn:
+            for idx, step in enumerate(steps):
+                existing = conn.execute(
+                    """
+                    SELECT * FROM durable_write_operations
+                    WHERE session_id = ? AND frame_id = ? AND state_version = ?
+                      AND action_name = ? AND idempotency_key = ?;
+                    """,
+                    (session_id, frame_id, state_version, step.action_name, step.idempotency_key),
+                ).fetchone()
+                if existing is not None:
+                    records.append(self._row_to_record(existing))
+                    continue
+
+                op_id = f"dop_{uuid.uuid4().hex[:14]}"
+                params_json = json.dumps(
+                    step.intended_params, ensure_ascii=False, sort_keys=True, default=str
+                )
+                conn.execute(
+                    """
+                    INSERT INTO durable_write_operations (
+                        op_id, composite_group_id, step_index, total_steps,
+                        session_id, authenticated_user_id, frame_id, state_version,
+                        writer_epoch, action_name, order_id, idempotency_key,
+                        intended_params_json, status, state_history_json, created_at_ts, updated_at_ts
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                    """,
+                    (
+                        op_id,
+                        group_id,
+                        idx,
+                        total,
+                        session_id,
+                        authenticated_user_id,
+                        frame_id,
+                        state_version,
+                        writer_epoch,
+                        step.action_name,
+                        step.order_id,
+                        step.idempotency_key,
+                        params_json,
+                        OperationLedgerState.INTENT_PERSISTED.value,
+                        init_hist,
+                        now_ts,
+                        now_ts,
+                    ),
+                )
+                inserted = conn.execute(
+                    "SELECT * FROM durable_write_operations WHERE op_id = ?;", (op_id,)
+                ).fetchone()
+                assert inserted is not None
+                records.append(self._row_to_record(inserted))
+        return records
+
+    def transition_state_sync(
+        self,
+        op_id: str,
+        new_status: OperationLedgerState,
+        *,
+        receipt: ToolReceipt | None = None,
+        event: BusinessEvent | None = None,
+        provider_receipt_no: str | None = None,
+        reply_text: str | None = None,
+        error_detail: str | None = None,
+    ) -> DurableOperationRecord:
+        now_ts = time.time()
+        with self._sync_write_tx() as conn:
+            row = conn.execute(
+                "SELECT * FROM durable_write_operations WHERE op_id = ?;", (op_id,)
+            ).fetchone()
+            if row is None:
+                raise KeyError(f"Unknown durable operation op_id={op_id}")
+
+            hist = json.loads(row["state_history_json"]) if row["state_history_json"] else []
+            if not hist or hist[-1] != new_status.value:
+                hist.append(new_status.value)
+
+            eff_receipt_id = receipt.receipt_id if receipt is not None else row["receipt_id"]
+            eff_rcp_json = receipt.model_dump_json() if receipt is not None else row["receipt_json"]
+            eff_ev_json = event.model_dump_json() if event is not None else row["event_json"]
+            eff_provider_no = (
+                provider_receipt_no
+                if provider_receipt_no is not None
+                else (event.receipt_no if event is not None else row["provider_receipt_no"])
+            )
+            eff_reply = reply_text if reply_text is not None else row["reply_text"]
+            eff_err = error_detail if error_detail is not None else row["error_detail"]
+
+            conn.execute(
+                """
+                UPDATE durable_write_operations
+                SET status = ?,
+                    state_history_json = ?,
+                    receipt_id = ?,
+                    provider_receipt_no = ?,
+                    receipt_json = ?,
+                    event_json = ?,
+                    reply_text = ?,
+                    error_detail = ?,
+                    updated_at_ts = ?
+                WHERE op_id = ?;
+                """,
+                (
+                    new_status.value,
+                    json.dumps(hist),
+                    eff_receipt_id,
+                    eff_provider_no,
+                    eff_rcp_json,
+                    eff_ev_json,
+                    eff_reply,
+                    eff_err,
+                    now_ts,
+                    op_id,
+                ),
+            )
+            updated = conn.execute(
+                "SELECT * FROM durable_write_operations WHERE op_id = ?;", (op_id,)
+            ).fetchone()
+            assert updated is not None
+            return self._row_to_record(updated)
+
+    def list_session_operations_sync(
+        self,
+        session_id: str,
+        *,
+        only_incomplete: bool = False,
+    ) -> list[DurableOperationRecord]:
+        conn = self._ensure_sync_conn()
+        if only_incomplete:
+            rows = conn.execute(
+                """
+                SELECT * FROM durable_write_operations
+                WHERE session_id = ?
+                  AND status NOT IN ('REPLY_DELIVERED', 'COMPENSATED_FAILED')
+                ORDER BY created_at_ts ASC, composite_group_id ASC, step_index ASC;
+                """,
+                (session_id,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT * FROM durable_write_operations
+                WHERE session_id = ?
+                ORDER BY created_at_ts ASC, composite_group_id ASC, step_index ASC;
+                """,
+                (session_id,),
+            ).fetchall()
+        return [self._row_to_record(r) for r in rows]
+
+    # ------------------------------------------------------------------
+    # Asynchronous WAL API
+    # ------------------------------------------------------------------
 
     async def persist_intent_plan(
         self,
@@ -387,12 +642,11 @@ class DurableOperationLedger:
         if not steps:
             raise ValueError("steps must contain at least one WriteStepSpec")
 
-        group_id = composite_group_id or (
-            f"grp_{session_id}_{frame_id}_v{state_version}"
-        )
+        group_id = composite_group_id or f"grp_{session_id}_{frame_id}_v{state_version}"
         now_ts = time.time()
         total = len(steps)
         records: list[DurableOperationRecord] = []
+        init_hist = json.dumps([OperationLedgerState.INTENT_PERSISTED.value])
 
         async with self._write_tx() as conn:
             for idx, step in enumerate(steps):
@@ -425,8 +679,8 @@ class DurableOperationLedger:
                         op_id, composite_group_id, step_index, total_steps,
                         session_id, authenticated_user_id, frame_id, state_version,
                         writer_epoch, action_name, order_id, idempotency_key,
-                        intended_params_json, status, created_at_ts, updated_at_ts
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                        intended_params_json, status, state_history_json, created_at_ts, updated_at_ts
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                     """,
                     (
                         op_id,
@@ -443,6 +697,7 @@ class DurableOperationLedger:
                         step.idempotency_key,
                         params_json,
                         OperationLedgerState.INTENT_PERSISTED.value,
+                        init_hist,
                         now_ts,
                         now_ts,
                     ),
@@ -479,6 +734,10 @@ class DurableOperationLedger:
             if row is None:
                 raise KeyError(f"Unknown durable operation op_id={op_id}")
 
+            hist = json.loads(row["state_history_json"]) if row["state_history_json"] else []
+            if not hist or hist[-1] != new_status.value:
+                hist.append(new_status.value)
+
             eff_receipt_id = receipt.receipt_id if receipt is not None else row["receipt_id"]
             eff_rcp_json = (
                 receipt.model_dump_json() if receipt is not None else row["receipt_json"]
@@ -502,6 +761,7 @@ class DurableOperationLedger:
                 """
                 UPDATE durable_write_operations
                 SET status = ?,
+                    state_history_json = ?,
                     receipt_id = ?,
                     provider_receipt_no = ?,
                     receipt_json = ?,
@@ -513,6 +773,7 @@ class DurableOperationLedger:
                 """,
                 (
                     new_status.value,
+                    json.dumps(hist),
                     eff_receipt_id,
                     eff_provider_no,
                     eff_rcp_json,
@@ -667,7 +928,6 @@ class OperationReconciler:
         existing_store_receipts: Sequence[ToolReceipt],
     ) -> tuple[ToolReceipt, BusinessEvent | None] | None:
         """Query provider receipts & domain state by `idempotency_key` BEFORE retrying an uncertain write."""
-        # 1. Check if session store already persisted this exact receipt (e.g. CUT_3 / CUT_4)
         if op.receipt is not None and op.receipt.provenance == "TOOL_VERIFIED":
             return op.receipt, op.event
         for stored in existing_store_receipts:
@@ -678,7 +938,6 @@ class OperationReconciler:
             ):
                 return stored, op.event
 
-        # 2. Check provider's idempotency ledger (`tool_name:uid:idempotency_key`)
         ledger_key = f"{op.action_name}:{op.authenticated_user_id}:{op.idempotency_key}"
         cached = db.idempotency_ledger.get(ledger_key)
         if cached is not None:
@@ -695,8 +954,6 @@ class OperationReconciler:
             if rcp.provenance == "TOOL_VERIFIED":
                 return rcp, ev
 
-        # 3. Fallback: scan authoritative provider side-effect log & domain tables by idempotency_key
-        # (protects recovery even if provider HTTP idempotency cache restarted!)
         matched_se = next(
             (
                 se
@@ -763,6 +1020,44 @@ class OperationReconciler:
 
         return None
 
+    @staticmethod
+    async def _is_group_already_recorded_in_session_events(
+        store: AbstractSessionStore,
+        session_id: str,
+        composite_group_id: str,
+    ) -> bool:
+        """Check immutable `dialogue_session_events` to verify whether CAS already committed this group."""
+        events = await store.list_session_events(session_id)
+        for ev in events:
+            for item in ev.commands_payload:
+                if isinstance(item, dict) and item.get("composite_group_id") == composite_group_id:
+                    return True
+        return False
+
+    def _apply_frame_completion_to_envelope(
+        self,
+        envelope: Any,
+        frame_id: str,
+    ) -> Any:
+        updated_env = envelope.model_copy(deep=True)
+        target_idx = next(
+            (i for i, f in enumerate(updated_env.frame_stack) if f.frame_id == frame_id),
+            None,
+        )
+        if target_idx is not None:
+            frame = updated_env.frame_stack[target_idx]
+            frame.pending_confirmation = None
+            if target_idx == len(updated_env.frame_stack) - 1:
+                self.reducer.pop_frame_with_decay(updated_env, status=FrameStatus.COMPLETED)
+            else:
+                frame.status = FrameStatus.COMPLETED
+                updated_env.frame_stack.pop(target_idx)
+                oid_entry = frame.local_slots.get("order_id")
+                if oid_entry and oid_entry.value and oid_entry.value not in updated_env.historical_completed_orders:
+                    updated_env.historical_completed_orders.append(str(oid_entry.value))
+        updated_env.turn_index += 1
+        return updated_env
+
     async def _commit_session_and_deliver_reply(
         self,
         *,
@@ -773,40 +1068,80 @@ class OperationReconciler:
         ops: list[DurableOperationRecord],
         receipts: list[ToolReceipt],
         injector: CrashCutPointInjector | None = None,
+        expected_version_override: int | None = None,
+        merge_onto_latest_on_reconcile: bool = False,
     ) -> tuple[list[DurableOperationRecord], str]:
-        """Advance `PROVIDER_COMMITTED` group through `SESSION_COMMITTED` -> `REPLY_DELIVERED`."""
+        """Commit `SessionEnvelope` CAS and ONLY THEN mark `SESSION_COMMITTED` -> `REPLY_DELIVERED`.
+
+        Never swallows `StaleSessionCommitError("ERR_VERSION_CONFLICT")`! If a concurrent turn
+        modified `SessionEnvelope` (`state_version != expected_version`), `commit_envelope_cas`
+        raises `StaleSessionCommitError("ERR_VERSION_CONFLICT")` leaving WAL rows strictly in
+        `PROVIDER_COMMITTED` so `recover_and_reconcile` can reload the latest `SessionEnvelope`,
+        merge frame completion onto the current version, and commit CAS cleanly.
+        """
         op0 = ops[0]
         reply_text = op0.reply_text or self._synthesize_grounded_reply(ops, receipts)
+        already_committed = await self._is_group_already_recorded_in_session_events(
+            store, session_id, composite_group_id
+        )
 
-        # Commit SessionEnvelope CAS if not already committed at op0.state_version + 1
-        current_env = await store.get_envelope(session_id)
-        if current_env is not None and current_env.state_version == op0.state_version:
-            updated_env = current_env.model_copy(deep=True)
-            # Mark target frame completed and pop it cleanly
-            target_idx = next(
-                (
-                    i
-                    for i, f in enumerate(updated_env.frame_stack)
-                    if f.frame_id == op0.frame_id
-                ),
-                None,
-            )
-            if target_idx is not None:
-                # Promote to top if needed, clear pending confirmation, and pop completed
-                frame = updated_env.frame_stack[target_idx]
-                frame.pending_confirmation = None
-                if target_idx == len(updated_env.frame_stack) - 1:
-                    self.reducer.pop_frame_with_decay(updated_env, status=FrameStatus.COMPLETED)
-                else:
-                    frame.status = FrameStatus.COMPLETED
-                    updated_env.frame_stack.pop(target_idx)
-                    updated_env.completed_frames.append(frame)
+        if not already_committed:
+            current_env = await store.get_envelope(session_id)
+            if current_env is None:
+                raise StaleSessionCommitError("ERR_SESSION_EXPIRED", session_id=session_id)
 
-            updated_env.turn_index += 1
-            writer_epoch = max(op0.writer_epoch, updated_env.active_turn_epoch)
-            try:
+            if merge_onto_latest_on_reconcile:
+                # Reconcile path: merge frame completion onto the latest loaded SessionEnvelope
+                # (retrying up to 3 times if concurrent writers continue bumping state_version).
+                cas_succeeded = False
+                for _ in range(3):
+                    latest_env = await store.get_envelope(session_id)
+                    if latest_env is None:
+                        raise StaleSessionCommitError("ERR_SESSION_EXPIRED", session_id=session_id)
+                    target_ver = latest_env.state_version
+                    merged_env = self._apply_frame_completion_to_envelope(
+                        latest_env, op0.frame_id
+                    )
+                    writer_epoch = max(op0.writer_epoch, latest_env.active_turn_epoch)
+                    try:
+                        await store.commit_envelope_cas(
+                            expected_version=target_ver,
+                            writer_epoch=writer_epoch,
+                            envelope=merged_env,
+                            event_type="CRASH_RECONCILED_COMMIT",
+                            commands_audit=[
+                                {
+                                    "composite_group_id": composite_group_id,
+                                    "action_name": op.action_name,
+                                    "idempotency_key": op.idempotency_key,
+                                    "receipt_no": op.provider_receipt_no,
+                                }
+                                for op in ops
+                            ],
+                        )
+                        cas_succeeded = True
+                        break
+                    except StaleSessionCommitError as exc:
+                        if exc.reason != "ERR_VERSION_CONFLICT":
+                            raise
+                if not cas_succeeded:
+                    # Leave strictly in PROVIDER_COMMITTED if CAS still conflicts!
+                    raise StaleSessionCommitError("ERR_VERSION_CONFLICT", session_id=session_id)
+            else:
+                # Direct execution path: enforce strict expected_version CAS!
+                expected_ver = (
+                    expected_version_override
+                    if expected_version_override is not None
+                    else op0.state_version
+                )
+                updated_env = self._apply_frame_completion_to_envelope(
+                    current_env, op0.frame_id
+                )
+                writer_epoch = max(op0.writer_epoch, current_env.active_turn_epoch)
+                # Raises StaleSessionCommitError("ERR_VERSION_CONFLICT") on stale version,
+                # leaving WAL rows strictly in PROVIDER_COMMITTED!
                 await store.commit_envelope_cas(
-                    expected_version=op0.state_version,
+                    expected_version=expected_ver,
                     writer_epoch=writer_epoch,
                     envelope=updated_env,
                     event_type="DURABLE_WRITE_COMMIT",
@@ -820,11 +1155,8 @@ class OperationReconciler:
                         for op in ops
                     ],
                 )
-            except StaleSessionCommitError as exc:
-                if exc.reason != "ERR_VERSION_CONFLICT":
-                    raise
 
-        # Mark all steps in group SESSION_COMMITTED with grounded reply_text
+        # ONLY mark SESSION_COMMITTED once commit_envelope_cas has genuinely succeeded!
         session_committed_ops: list[DurableOperationRecord] = []
         for op in ops:
             if op.status not in (
@@ -847,7 +1179,6 @@ class OperationReconciler:
                 step_index=-1,
             )
 
-        # Persist assistant reply message idempotently by deterministic msg_id
         await store.append_message(
             session_id,
             "assistant",
@@ -881,19 +1212,23 @@ class OperationReconciler:
         store: AbstractSessionStore,
         injector: CrashCutPointInjector | None = None,
         composite_group_id: str | None = None,
+        auto_reconcile_on_version_conflict: bool = True,
     ) -> DurableExecutionOutcome:
         """Execute a 1-step or multi-step composite write plan with full WAL crash protection.
 
-        If a client retries the exact same `"确认提交"` turn after a `CUT_4` (or earlier) crash,
-        this method automatically detects the existing WAL intent rows, reconciles them without
-        re-executing committed mutations, and returns the exact deterministic reply and receipts.
+        If `auto_reconcile_on_version_conflict=False` and `store.commit_envelope_cas` hits
+        `StaleSessionCommitError("ERR_VERSION_CONFLICT")`, the operations remain strictly in
+        `PROVIDER_COMMITTED` and the error propagates so callers/tests can inspect the exact
+        pre-reconcile WAL state before invoking `recover_and_reconcile`.
+        When `auto_reconcile_on_version_conflict=True` (default), automatically invokes
+        `recover_and_reconcile` to merge onto the latest `SessionEnvelope` before marking
+        `SESSION_COMMITTED`.
         """
         ledger = self._resolve_ledger(store)
         await ledger.initialize()
 
         group_id = composite_group_id or f"grp_{session_id}_{frame_id}_v{state_version}"
 
-        # Fast-path check: did this exact confirmation turn already commit or crash mid-flight?
         existing_group = await ledger.get_group_operations(group_id)
         if existing_group:
             if all(op.status == OperationLedgerState.REPLY_DELIVERED for op in existing_group):
@@ -909,7 +1244,6 @@ class OperationReconciler:
                     operations=existing_group,
                     replayed_from_ledger=True,
                 )
-            # Incomplete prior execution (e.g. client retry after CUT_4 or CUT_1..3) -> reconcile!
             await self.recover_and_reconcile(session_id, db, tools, store)
             healed = await ledger.get_group_operations(group_id)
             rcps = [op.receipt for op in healed if op.receipt is not None]
@@ -930,7 +1264,6 @@ class OperationReconciler:
                 replayed_from_ledger=True,
             )
 
-        # Phase 1: Persist write-ahead intent rows BEFORE touching external tools
         ops = await ledger.persist_intent_plan(
             session_id=session_id,
             authenticated_user_id=authenticated_user_id,
@@ -946,7 +1279,6 @@ class OperationReconciler:
         events: list[BusinessEvent] = []
 
         for idx, op in enumerate(ops):
-            # CUT_1: Crash after persisting intent WAL, before external tool call
             if injector is not None:
                 injector.maybe_crash(
                     CrashCutPoint.CUT_1_BEFORE_DISPATCH,
@@ -975,7 +1307,6 @@ class OperationReconciler:
             if rcp.provenance != "TOOL_VERIFIED":
                 await store.save_receipt(rcp)
                 err_code = rcp.error_code or "PROVIDER_REJECTED"
-                partial_prefix = ""
                 if committed_ops:
                     prior_nos = ", ".join(
                         c.provider_receipt_no or c.action_name for c in committed_ops
@@ -984,8 +1315,6 @@ class OperationReconciler:
                 else:
                     partial_prefix = f"操作未通过核验（{err_code}），未更改关联状态。"
 
-                # Finalize any already-committed prior steps in this composite group as REPLY_DELIVERED
-                # so partial-success outcomes leave zero unresolved operations in the WAL.
                 for idx_c, prior_op in enumerate(committed_ops):
                     if prior_op.status not in TERMINAL_LEDGER_STATES:
                         committed_ops[idx_c] = await ledger.transition_state(
@@ -1027,7 +1356,6 @@ class OperationReconciler:
                     operations=committed_ops,
                 )
 
-            # CUT_2: External sandbox DB accepted mutation, crash BEFORE saving ToolReceipt!
             if injector is not None:
                 injector.maybe_crash(
                     CrashCutPoint.CUT_2_AFTER_PROVIDER_ACCEPT_BEFORE_RECEIPT_SAVE,
@@ -1053,8 +1381,6 @@ class OperationReconciler:
             if ev is not None:
                 events.append(ev)
 
-            # CUT_3: Receipt saved, crash BEFORE SessionEnvelope CAS commit
-            # (or at step_index=0 right between write #1 execute_refund and write #2 book_return_pickup!)
             if injector is not None:
                 injector.maybe_crash(
                     CrashCutPoint.CUT_3_AFTER_RECEIPT_BEFORE_SESSION_CAS,
@@ -1063,15 +1389,34 @@ class OperationReconciler:
                     step_index=idx,
                 )
 
-        delivered_ops, reply_text = await self._commit_session_and_deliver_reply(
-            ledger=ledger,
-            store=store,
-            session_id=session_id,
-            composite_group_id=group_id,
-            ops=committed_ops,
-            receipts=receipts,
-            injector=injector,
-        )
+        try:
+            delivered_ops, reply_text = await self._commit_session_and_deliver_reply(
+                ledger=ledger,
+                store=store,
+                session_id=session_id,
+                composite_group_id=group_id,
+                ops=committed_ops,
+                receipts=receipts,
+                injector=injector,
+                expected_version_override=state_version,
+                merge_onto_latest_on_reconcile=False,
+            )
+        except StaleSessionCommitError as exc:
+            if exc.reason == "ERR_VERSION_CONFLICT" and auto_reconcile_on_version_conflict:
+                # WAL rows are still strictly in PROVIDER_COMMITTED; reconcile onto latest version!
+                await self.recover_and_reconcile(session_id, db, tools, store)
+                healed = await ledger.get_group_operations(group_id)
+                return DurableExecutionOutcome(
+                    session_id=session_id,
+                    composite_group_id=group_id,
+                    status=OperationLedgerState.REPLY_DELIVERED,
+                    reply_text=healed[0].reply_text or "",
+                    receipts=receipts,
+                    events=events,
+                    operations=healed,
+                )
+            raise
+
         return DurableExecutionOutcome(
             session_id=session_id,
             composite_group_id=group_id,
@@ -1089,14 +1434,7 @@ class OperationReconciler:
         tools: ScopedSandboxToolExecutor,
         store: AbstractSessionStore,
     ) -> ReconciliationResult:
-        """Reconcile all non-terminal WAL operations for `session_id` to 100% convergence.
-
-        Always probes provider receipts & domain state by `idempotency_key` BEFORE retrying
-        any `INTENT_PERSISTED` or `DISPATCHED_UNCERTAIN` step, guaranteeing:
-        - `0` duplicate refunds / pickups / mutations
-        - `0` orphan unrecorded receipts
-        - `0` unresolved non-terminal WAL states
-        """
+        """Reconcile all non-terminal WAL operations for `session_id` to 100% convergence."""
         t0 = time.perf_counter()
         ledger = self._resolve_ledger(store)
         await ledger.initialize()
@@ -1128,7 +1466,6 @@ class OperationReconciler:
                     reconciled_ops.append(op)
                     continue
 
-                # 1. Probe provider truth by idempotency_key / domain state FIRST
                 probed = self._probe_provider_by_idempotency_or_state(
                     op, db, tools, existing_store_receipts
                 )
@@ -1160,7 +1497,6 @@ class OperationReconciler:
                         recovered_events.append(ev)
                     continue
 
-                # 2. Provider definitely never executed this step -> safe idempotent dispatch
                 retried_dispatches += 1
                 op = await ledger.transition_state(
                     op.op_id, OperationLedgerState.DISPATCHED_UNCERTAIN
@@ -1242,11 +1578,11 @@ class OperationReconciler:
                     ops=refreshed_group,
                     receipts=group_receipts,
                     injector=None,
+                    merge_onto_latest_on_reconcile=True,
                 )
                 reconciled_ops.extend(delivered_ops)
                 reply_texts.append(reply_txt)
 
-        # Final post-recovery audit across DB side effects, session receipts, and WAL ledger
         final_store_receipts = await store.list_receipts(session_id)
         recorded_refs = {
             ref for r in final_store_receipts for ref in r.entity_refs
@@ -1300,7 +1636,6 @@ def _build_chaos_trial_plan(
     """Construct diverse 2-write composite and 1-write transactional plans across 100 trials."""
     variant = trial_idx % 5
     if variant in (0, 1):
-        # 40% of trials test the 2-write composite execute_refund + book_return_pickup sequence!
         oid = rng.choice(["ORD-901A", "ORD-905C"])
         carrier = rng.choice(["SF", "JD"])
         tw = rng.choice(["09:00-12:00", "14:00-18:00", "ANYTIME"])
@@ -1408,6 +1743,7 @@ async def run_chaos_crash_recovery_benchmark_async(
             "unresolved_states": 0,
             "provider_probes_matched": 0,
             "retried_dispatches": 0,
+            "client_retry_count": 0,
             "total_recovery_ms": 0.0,
         }
         for cp in cut_points
@@ -1417,6 +1753,7 @@ async def run_chaos_crash_recovery_benchmark_async(
     total_orphan_receipts = 0
     total_unresolved_states = 0
     total_recovered = 0
+    cut_4_client_retry_count = 0
     recovery_latencies_ms: list[float] = []
 
     with tempfile.TemporaryDirectory(prefix="gdesk_wal_chaos_") as tmp_dir:
@@ -1462,7 +1799,6 @@ async def run_chaos_crash_recovery_benchmark_async(
                 staged_env = await store.get_envelope(session_id)
                 assert staged_env is not None
 
-                # For 2-step composite plans under CUT_1/CUT_2/CUT_3, alternate crashing on step 0 vs step 1
                 target_step = (
                     (trial_idx // len(cut_points)) % len(steps)
                     if cut_point != CrashCutPoint.CUT_4_AFTER_SESSION_CAS_BEFORE_REPLY
@@ -1494,11 +1830,9 @@ async def run_chaos_crash_recovery_benchmark_async(
 
                 assert crashed is True, f"Trial {trial_idx} did not trigger {cut_point}"
 
-                # For CUT_4, exercise BOTH client retry of the exact same "确认提交" turn AND audit reconciliation!
+                # Exercise client exact-"确认提交" retry on ALL 25 CUT_4 trials!
                 t_rec0 = time.perf_counter()
-                if cut_point == CrashCutPoint.CUT_4_AFTER_SESSION_CAS_BEFORE_REPLY and (
-                    trial_idx % 2 == 0
-                ):
+                if cut_point == CrashCutPoint.CUT_4_AFTER_SESSION_CAS_BEFORE_REPLY:
                     retry_out = await reconciler.execute_write_plan(
                         session_id=session_id,
                         authenticated_user_id="usr_44810",
@@ -1512,6 +1846,9 @@ async def run_chaos_crash_recovery_benchmark_async(
                         injector=None,
                     )
                     assert retry_out.replayed_from_ledger is True
+                    assert retry_out.status == OperationLedgerState.REPLY_DELIVERED
+                    cut_4_client_retry_count += 1
+                    per_cut_stats[cut_point.value]["client_retry_count"] += 1
                     rec = await reconciler.recover_and_reconcile(
                         session_id, db, tools, store
                     )
@@ -1522,7 +1859,6 @@ async def run_chaos_crash_recovery_benchmark_async(
                 rec_ms = round((time.perf_counter() - t_rec0) * 1000.0, 3)
                 recovery_latencies_ms.append(rec_ms)
 
-                # Verify exact side-effect count & envelope frame pop completion
                 final_env = await store.get_envelope(session_id)
                 assert final_env is not None
                 side_effect_mismatch = len(db.executed_side_effects) != expected_effects
@@ -1564,8 +1900,10 @@ async def run_chaos_crash_recovery_benchmark_async(
 
     report: dict[str, Any] = {
         "research_question": "RQ3: Durable Write-Ahead Operation Ledger & 4-Cut-Point Crash Reconciliation",
+        "verification_level": "LEVEL_A_SANDBOX_CUTPOINT_INJECTION",
         "seed": seed,
         "total_trials": num_trials,
+        "cut_4_client_retry_count": cut_4_client_retry_count,
         "duplicate_effects": total_duplicate_effects,
         "orphan_receipts": total_orphan_receipts,
         "unresolved_states": total_unresolved_states,

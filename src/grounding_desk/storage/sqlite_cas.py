@@ -216,6 +216,7 @@ CREATE TABLE IF NOT EXISTS durable_write_operations (
     idempotency_key TEXT NOT NULL,
     intended_params_json TEXT NOT NULL,
     status TEXT NOT NULL,
+    state_history_json TEXT NOT NULL DEFAULT '[]',
     receipt_id TEXT,
     provider_receipt_no TEXT,
     receipt_json TEXT,
