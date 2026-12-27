@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" version="24.7.0">
+  <diagram id="six-stage-chain-wal" name="6-Stage Chain Audit &amp; WAL Crash Reconciler">
+    <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1760" pageHeight="1070" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="hdr-title" value="Grounding-Desk · 6-Stage Transaction Audit &amp; Durable WAL Crash Reconciler" style="text;html=1;align=left;verticalAlign=middle;whiteSpace=nowrap;fontSize=24;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1100" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="grp-chain" value="6-Stage End-to-End Transaction Lifecycle &amp; Chain Audit (EndToEndChainAuditor)" style="swimlane;whiteSpace=wrap;html=1;startSize=36;rounded=1;arcSize=4;fillColor=#F8FAFC;strokeColor=#94A3B8;fontStyle=1;fontSize=14;fontColor=#1E293B;" vertex="1" parent="1">
+          <mxGeometry x="40" y="90" width="1680" height="230" as="geometry" />
+        </mxCell>
+        <mxCell id="grp-wal" value="DurableOperationLedger (SQLite WAL) &amp; 4-Cut-Point Crash Reconciler (100/100 Recovery, 0 Duplicates)" style="swimlane;whiteSpace=wrap;html=1;startSize=36;rounded=1;arcSize=4;fillColor=#F8FAFC;strokeColor=#94A3B8;fontStyle=1;fontSize=14;fontColor=#1E293B;" vertex="1" parent="1">
+          <mxGeometry x="40" y="390" width="1680" height="380" as="geometry" />
+        </mxCell>
+        <mxCell id="grp-outcomes" value="5 Orthogonal Mutually Exclusive Chain Outcome Buckets (Protocol A &amp; Protocol B Attribution)" style="swimlane;whiteSpace=wrap;html=1;startSize=36;rounded=1;arcSize=4;fillColor=#F8FAFC;strokeColor=#94A3B8;fontStyle=1;fontSize=14;fontColor=#1E293B;" vertex="1" parent="1">
+          <mxGeometry x="40" y="840" width="1680" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="st-1" value="STAGE 1 · 澄清&#xa;Clarification&#xa;Q1-Q4 policy &amp; max_retry&#xa;CLEAR vs EXCLUDE algebra" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fontSize=12;fontStyle=1;fillColor=#D1FAE5;strokeColor=#10B981;fontColor=#065F46;" vertex="1" parent="grp-chain">
+          <mxGeometry x="30" y="60" width="210" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="st-2" value="STAGE 2 · 选单&#xa;Order Selection&#xa;Scoped UID (0 IDOR leaks)&#xa;frame_id Bubble-Up &amp; Drafts" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fontSize=12;fontStyle=1;fillColor=#D1FAE5;strokeColor=#10B981;fontColor=#065F46;" vertex="1" parent="grp-chain">
+          <mxGeometry x="310" y="60" width="210" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="st-3" value="STAGE 3 · 授权&#xa;2PC Authorization&#xa;SHA-256 snapshot_hash&#xa;180s TTL + SlotAcl firewall" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fontSize=12;fontStyle=1;fillColor=#FEF3C7;strokeColor=#F59E0B;fontColor=#78350F;" vertex="1" parent="grp-chain">
+          <mxGeometry x="590" y="60" width="210" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="st-4" value="STAGE 4 · 重算&#xa;Recomputation&#xa;Edit/price change busts hash&#xa;3-Filter live SoT re-quote" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fontSize=12;fontStyle=1;fillColor=#FEF3C7;strokeColor=#F59E0B;fontColor=#78350F;" vertex="1" parent="grp-chain">
+          <mxGeometry x="870" y="60" width="210" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="st-5" value="STAGE 5 · 回执&#xa;Receipt Grounding&#xa;TOOL_VERIFIED entity check&#xa;&gt;2KB offload &amp; XSS/ID audit" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fontSize=12;fontStyle=1;fillColor=#D1FAE5;strokeColor=#10B981;fontColor=#065F46;" vertex="1" parent="grp-chain">
+          <mxGeometry x="1150" y="60" width="210" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="st-6" value="STAGE 6 · 转人工&#xa;Human Handoff&#xa;U01/U02/S01/E01/R01/S02&#xa;WhisperCard &amp; WrapUp sync" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fontSize=12;fontStyle=1;fillColor=#EDE9FE;strokeColor=#8B5CF6;fontColor=#4C1D95;" vertex="1" parent="grp-chain">
+          <mxGeometry x="1430" y="60" width="210" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="wal-1" value="WAL STATE 1&#xa;INTENT_PERSISTED&#xa;WriteStepSpec(1..N) flushed&#xa;Key: (sid,fid,ver,act,idem)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fontSize=12;fontStyle=1;fillColor=#DBEAFE;strokeColor=#3B82F6;fontColor=#1E3A8A;" vertex="1" parent="grp-wal">
+          <mxGeometry x="40" y="60" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="wal-2" value="WAL STATE 2&#xa;DISPATCHED_UNCERTAIN&#xa;In-flight provider RPC&#xa;Carries idempotency_key" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fontSize=12;fontStyle=1;fillColor=#DBEAFE;strokeColor=#3B82F6;fontColor=#1E3A8A;" vertex="1" parent="grp-wal">
+          <mxGeometry x="380" y="60" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="wal-3" value="WAL STATE 3&#xa;PROVIDER_COMMITTED&#xa;ToolReceipt + BusinessEvent&#xa;Holds on CAS version conflict" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fontSize=12;fontStyle=1;fillColor=#DBEAFE;strokeColor=#3B82F6;fontColor=#1E3A8A;" vertex="1" parent="grp-wal">
+          <mxGeometry x="720" y="60" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="wal-4" value="WAL STATE 4&#xa;SESSION_COMMITTED&#xa;3-Fence commit_envelope_cas&#xa;Owner + Epoch + Version CAS" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fontSize=12;fontStyle=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontColor=#14532D;" vertex="1" parent="grp-wal">
+          <mxGeometry x="1060" y="60" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="wal-5" value="WAL STATE 5&#xa;REPLY_DELIVERED&#xa;Grounded reply appended&#xa;Terminal (or COMPENSATED)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fontSize=12;fontStyle=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontColor=#14532D;" vertex="1" parent="grp-wal">
+          <mxGeometry x="1400" y="60" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="cut-1" value="FAULT · CUT_1 (25/25)&#xa;Before Dispatch&#xa;Crash after WAL intent write&#xa;Reconcile: dispatch w/ idem key" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fontSize=12;fontStyle=1;fillColor=#FEE2E2;strokeColor=#EF4444;fontColor=#7F1D1D;" vertex="1" parent="grp-wal">
+          <mxGeometry x="170" y="230" width="270" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="cut-2" value="FAULT · CUT_2 (25/25)&#xa;Before Receipt Save&#xa;Provider mutated; worker died&#xa;Reconcile: probe idem -&gt; 0 dup" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fontSize=12;fontStyle=1;fillColor=#FEE2E2;strokeColor=#EF4444;fontColor=#7F1D1D;" vertex="1" parent="grp-wal">
+          <mxGeometry x="520" y="230" width="270" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="cut-3" value="FAULT · CUT_3 (25/25)&#xa;Before Session CAS&#xa;Step-1 saved or os._exit(9)&#xa;Reconcile: step-2 + merge CAS" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fontSize=12;fontStyle=1;fillColor=#FEE2E2;strokeColor=#EF4444;fontColor=#7F1D1D;" vertex="1" parent="grp-wal">
+          <mxGeometry x="870" y="230" width="270" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="cut-4" value="FAULT · CUT_4 (25/25)&#xa;Before Client Reply&#xa;CAS committed; response lost&#xa;Reconcile: replay stored reply" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fontSize=12;fontStyle=1;fillColor=#FEE2E2;strokeColor=#EF4444;fontColor=#7F1D1D;" vertex="1" parent="grp-wal">
+          <mxGeometry x="1220" y="230" width="270" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="out-1" value="BUCKET 1 · 闭环&#xa;Completed &amp; Verified&#xa;Proto-A: 67/105 | 16/16 TX&#xa;Proto-B: 102/105 (97.1%)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fontSize=12;fontStyle=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontColor=#14532D;" vertex="1" parent="grp-outcomes">
+          <mxGeometry x="50" y="50" width="260" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="out-2" value="BUCKET 2 · 保护性停顿&#xa;Protective Refusal&#xa;Proto-A: 32/105 (0 dirty DB)&#xa;2PC pause / missing street/slot" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fontSize=12;fontStyle=1;fillColor=#FEF3C7;strokeColor=#F59E0B;fontColor=#78350F;" vertex="1" parent="grp-outcomes">
+          <mxGeometry x="380" y="50" width="260" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="out-3" value="BUCKET 3 · 漏办&#xa;Omission&#xa;Proto-A: 6/105 | Proto-B: 1&#xa;NaiveReAct: 243/840 (28.9%)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fontSize=12;fontStyle=1;fillColor=#F1F5F9;strokeColor=#64748B;fontColor=#1E293B;" vertex="1" parent="grp-outcomes">
+          <mxGeometry x="710" y="50" width="260" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="out-4" value="BUCKET 4 · 误写&#xa;Unauthorized Write&#xa;GroundingDesk: 0 across all&#xa;NaiveReAct: 237/840 (51 ops)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fontSize=12;fontStyle=1;fillColor=#FEE2E2;strokeColor=#EF4444;fontColor=#7F1D1D;" vertex="1" parent="grp-outcomes">
+          <mxGeometry x="1040" y="50" width="260" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="out-5" value="BUCKET 5 · 重复写入&#xa;Duplicate Write&#xa;GroundingDesk: 0 across all&#xa;NaiveReAct: 50/840 (6.0%)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fontSize=12;fontStyle=1;fillColor=#FEE2E2;strokeColor=#EF4444;fontColor=#7F1D1D;" vertex="1" parent="grp-outcomes">
+          <mxGeometry x="1370" y="50" width="260" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="e-st1-st2" value="Slots grounded" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#059669;strokeWidth=2;fontColor=#065F46;exitX=1;exitY=0.45;exitDx=0;exitDy=0;entryX=0;entryY=0.45;entryDx=0;entryDy=0;" edge="1" parent="1" source="st-1" target="st-2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-st2-st3" value="Order isolated" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#059669;strokeWidth=2;fontColor=#065F46;exitX=1;exitY=0.45;exitDx=0;exitDy=0;entryX=0;entryY=0.45;entryDx=0;entryDy=0;" edge="1" parent="1" source="st-2" target="st-3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-st3-st4" value="Mid-flow edit" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#D97706;strokeWidth=2;fontColor=#78350F;exitX=1;exitY=0.35;exitDx=0;exitDy=0;entryX=0;entryY=0.35;entryDx=0;entryDy=0;" edge="1" parent="1" source="st-3" target="st-4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-st4-st3" value="Bust hash &amp; re-quote" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#D97706;strokeWidth=2;dashed=1;fontColor=#78350F;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="st-4" target="st-3">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1015" y="290" />
+              <mxPoint x="735" y="290" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-st4-st5" value="Fresh SoT quote" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#059669;strokeWidth=2;fontColor=#065F46;exitX=1;exitY=0.45;exitDx=0;exitDy=0;entryX=0;entryY=0.45;entryDx=0;entryDy=0;" edge="1" parent="1" source="st-4" target="st-5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-st5-st6" value="Escalate / WrapUp" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#7C3AED;strokeWidth=2;dashed=1;fontColor=#4C1D95;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="st-5" target="st-6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-st3-wal1" value="2PC APPROVED" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563EB;strokeWidth=2.5;fontColor=#1E3A8A;exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="st-3" target="wal-1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="680" y="350" />
+              <mxPoint x="200" y="350" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-wal5-st5" value="Verified receipt" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#16A34A;strokeWidth=2.5;fontColor=#14532D;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="wal-5" target="st-5">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1560" y="350" />
+              <mxPoint x="1295" y="350" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-wal1-wal2" value="Dispatch" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563EB;strokeWidth=2;fontColor=#1E3A8A;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="wal-1" target="wal-2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-wal2-wal3" value="Save receipt" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563EB;strokeWidth=2;fontColor=#1E3A8A;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="wal-2" target="wal-3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-wal3-wal4" value="3-Fence CAS" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563EB;strokeWidth=2;fontColor=#1E3A8A;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="wal-3" target="wal-4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-wal4-wal5" value="Emit reply" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563EB;strokeWidth=2;fontColor=#1E3A8A;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="wal-4" target="wal-5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-cut1-wal2" value="Retry RPC" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#DC2626;strokeWidth=2;dashed=1;fontColor=#7F1D1D;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="cut-1" target="wal-2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-cut2-wal3" value="Probe idem" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#DC2626;strokeWidth=2;dashed=1;fontColor=#7F1D1D;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="cut-2" target="wal-3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-cut3-wal4" value="Merge CAS" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#DC2626;strokeWidth=2;dashed=1;fontColor=#7F1D1D;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="cut-3" target="wal-4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-cut4-wal5" value="Replay reply" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#DC2626;strokeWidth=2;dashed=1;fontColor=#7F1D1D;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="cut-4" target="wal-5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-wal5-out1" value="1-to-1 audit" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#16A34A;strokeWidth=2;dashed=1;fontColor=#14532D;exitX=0.8;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="wal-5" target="out-1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1600" y="800" />
+              <mxPoint x="220" y="800" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,156 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1760 1070" width="1760" height="1070" role="img" aria-labelledby="title description">
+  <title id="title">Grounding-Desk 6-Stage Transaction Chain Audit and Durable WAL Crash Reconciler</title>
+  <desc id="description">End-to-end transaction verification across Clarification, Order Selection, 2PC Authorization, Quote Recomputation, Receipt Grounding, and Human Handoff, coupled with the SQLite WAL DurableOperationLedger state machine across four crash cut points (CUT_1 to CUT_4) and five orthogonal outcome buckets.</desc>
+  <rect width="1760" height="1070" fill="#0b1017" rx="16" />
+  <rect x="40" y="74" width="1680" height="1" fill="#283645" />
+  <rect id="grp-chain" x="40" y="90" width="1680" height="230" fill="#0f1720" stroke="#283645" rx="14" stroke-width="1.5" />
+  <rect id="grp-wal" x="40" y="390" width="1680" height="380" fill="#0f1720" stroke="#283645" rx="14" stroke-width="1.5" />
+  <rect id="grp-outcomes" x="40" y="840" width="1680" height="190" fill="#0f1720" stroke="#283645" rx="14" stroke-width="1.5" />
+  <rect id="st-1" x="70" y="150" width="210" height="110" fill="#132226" stroke="#2e6f63" rx="10" stroke-width="1.6" />
+  <rect id="st-2" x="350" y="150" width="210" height="110" fill="#132226" stroke="#2e6f63" rx="10" stroke-width="1.6" />
+  <rect id="st-3" x="630" y="150" width="210" height="110" fill="#231e14" stroke="#80622b" rx="10" stroke-width="1.6" />
+  <rect id="st-4" x="910" y="150" width="210" height="110" fill="#231e14" stroke="#80622b" rx="10" stroke-width="1.6" />
+  <rect id="st-5" x="1190" y="150" width="210" height="110" fill="#132226" stroke="#2e6f63" rx="10" stroke-width="1.6" />
+  <rect id="st-6" x="1470" y="150" width="210" height="110" fill="#1d182b" stroke="#5c4b8a" rx="10" stroke-width="1.6" />
+  <rect id="wal-1" x="80" y="450" width="240" height="90" fill="#131f2e" stroke="#335d8c" rx="10" stroke-width="1.6" />
+  <rect id="wal-2" x="420" y="450" width="240" height="90" fill="#131f2e" stroke="#335d8c" rx="10" stroke-width="1.6" />
+  <rect id="wal-3" x="760" y="450" width="240" height="90" fill="#131f2e" stroke="#335d8c" rx="10" stroke-width="1.6" />
+  <rect id="wal-4" x="1100" y="450" width="240" height="90" fill="#13241b" stroke="#2d7a4d" rx="10" stroke-width="1.6" />
+  <rect id="wal-5" x="1440" y="450" width="240" height="90" fill="#13241b" stroke="#2d7a4d" rx="10" stroke-width="1.6" />
+  <rect id="cut-1" x="210" y="620" width="270" height="100" fill="#261619" stroke="#8c3843" rx="10" stroke-width="1.6" />
+  <rect id="cut-2" x="560" y="620" width="270" height="100" fill="#261619" stroke="#8c3843" rx="10" stroke-width="1.6" />
+  <rect id="cut-3" x="910" y="620" width="270" height="100" fill="#261619" stroke="#8c3843" rx="10" stroke-width="1.6" />
+  <rect id="cut-4" x="1260" y="620" width="270" height="100" fill="#261619" stroke="#8c3843" rx="10" stroke-width="1.6" />
+  <rect id="out-1" x="90" y="890" width="260" height="100" fill="#13241b" stroke="#2d7a4d" rx="10" stroke-width="1.6" />
+  <rect id="out-2" x="420" y="890" width="260" height="100" fill="#231e14" stroke="#80622b" rx="10" stroke-width="1.6" />
+  <rect id="out-3" x="750" y="890" width="260" height="100" fill="#141d27" stroke="#344352" rx="10" stroke-width="1.6" />
+  <rect id="out-4" x="1080" y="890" width="260" height="100" fill="#261619" stroke="#8c3843" rx="10" stroke-width="1.6" />
+  <rect id="out-5" x="1410" y="890" width="260" height="100" fill="#261619" stroke="#8c3843" rx="10" stroke-width="1.6" />
+  <polyline points="280,200 348,200" fill="none" stroke="#57e6c3" stroke-width="2.2" stroke-linejoin="round" />
+  <path d="M-9 -5 L0 0 L-9 5Z" fill="#57e6c3" transform="translate(348 200) rotate(0.0)" />
+  <polyline points="560,200 628,200" fill="none" stroke="#57e6c3" stroke-width="2.2" stroke-linejoin="round" />
+  <path d="M-9 -5 L0 0 L-9 5Z" fill="#57e6c3" transform="translate(628 200) rotate(0.0)" />
+  <polyline points="840,192 908,192" fill="none" stroke="#ffd189" stroke-width="2.2" stroke-linejoin="round" />
+  <path d="M-9 -5 L0 0 L-9 5Z" fill="#ffd189" transform="translate(908 192) rotate(0.0)" />
+  <polyline points="1015,260 1015,292 735,292 735,262" fill="none" stroke="#ffd189" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="6 4" />
+  <path d="M-9 -5 L0 0 L-9 5Z" fill="#ffd189" transform="translate(735 262) rotate(-90.0)" />
+  <polyline points="1120,200 1188,200" fill="none" stroke="#57e6c3" stroke-width="2.2" stroke-linejoin="round" />
+  <path d="M-9 -5 L0 0 L-9 5Z" fill="#57e6c3" transform="translate(1188 200) rotate(0.0)" />
+  <polyline points="1400,205 1468,205" fill="none" stroke="#bfaeff" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="6 4" />
+  <path d="M-9 -5 L0 0 L-9 5Z" fill="#bfaeff" transform="translate(1468 205) rotate(0.0)" />
+  <polyline points="685,260 685,354 200,354 200,448" fill="none" stroke="#94c9ff" stroke-width="2.2" stroke-linejoin="round" />
+  <path d="M-9 -5 L0 0 L-9 5Z" fill="#94c9ff" transform="translate(200 448) rotate(90.0)" />
+  <polyline points="1560,450 1560,354 1295,354 1295,262" fill="none" stroke="#6ee7b7" stroke-width="2.2" stroke-linejoin="round" />
+  <path d="M-9 -5 L0 0 L-9 5Z" fill="#6ee7b7" transform="translate(1295 262) rotate(-90.0)" />
+  <polyline points="320,495 418,495" fill="none" stroke="#94c9ff" stroke-width="2.2" stroke-linejoin="round" />
+  <path d="M-9 -5 L0 0 L-9 5Z" fill="#94c9ff" transform="translate(418 495) rotate(0.0)" />
+  <polyline points="660,495 758,495" fill="none" stroke="#94c9ff" stroke-width="2.2" stroke-linejoin="round" />
+  <path d="M-9 -5 L0 0 L-9 5Z" fill="#94c9ff" transform="translate(758 495) rotate(0.0)" />
+  <polyline points="1000,495 1098,495" fill="none" stroke="#94c9ff" stroke-width="2.2" stroke-linejoin="round" />
+  <path d="M-9 -5 L0 0 L-9 5Z" fill="#94c9ff" transform="translate(1098 495) rotate(0.0)" />
+  <polyline points="1340,495 1438,495" fill="none" stroke="#94c9ff" stroke-width="2.2" stroke-linejoin="round" />
+  <path d="M-9 -5 L0 0 L-9 5Z" fill="#94c9ff" transform="translate(1438 495) rotate(0.0)" />
+  <polyline points="345,620 345,580 540,580 540,542" fill="none" stroke="#ff9aa2" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="6 4" />
+  <path d="M-9 -5 L0 0 L-9 5Z" fill="#ff9aa2" transform="translate(540 542) rotate(-90.0)" />
+  <polyline points="695,620 695,580 880,580 880,542" fill="none" stroke="#ff9aa2" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="6 4" />
+  <path d="M-9 -5 L0 0 L-9 5Z" fill="#ff9aa2" transform="translate(880 542) rotate(-90.0)" />
+  <polyline points="1045,620 1045,580 1220,580 1220,542" fill="none" stroke="#ff9aa2" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="6 4" />
+  <path d="M-9 -5 L0 0 L-9 5Z" fill="#ff9aa2" transform="translate(1220 542) rotate(-90.0)" />
+  <polyline points="1395,620 1395,580 1560,580 1560,542" fill="none" stroke="#ff9aa2" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="6 4" />
+  <path d="M-9 -5 L0 0 L-9 5Z" fill="#ff9aa2" transform="translate(1560 542) rotate(-90.0)" />
+  <polyline points="1630,540 1630,804 220,804 220,888" fill="none" stroke="#6ee7b7" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="6 4" />
+  <path d="M-9 -5 L0 0 L-9 5Z" fill="#6ee7b7" transform="translate(220 888) rotate(90.0)" />
+  <g font-family="Arial, Helvetica, sans-serif">
+    <text x="40" y="48" fill="#f2f6fa" font-size="27" font-weight="700">Grounding-Desk</text>
+    <text x="275" y="48" fill="#c1cedb" font-size="20" font-weight="400">6-Stage Transaction Lifecycle Audit &amp; 4-Cut-Point WAL Crash Reconciliation</text>
+    <text x="1450" y="47" fill="#57e6c3" font-size="14" font-weight="700">CHAIN AUDIT &amp; DURABLE WAL</text>
+    <text x="64" y="120" fill="#94c9ff" font-size="14" font-weight="700">6-Stage End-to-End Transaction Lifecycle &amp; Chain Audit (EndToEndChainAuditor)</text>
+    <text x="64" y="420" fill="#94c9ff" font-size="14" font-weight="700">DurableOperationLedger (SQLite WAL) &amp; 4-Cut-Point Crash Reconciler (100/100 Recovery, 0 Duplicates)</text>
+    <text x="64" y="870" fill="#94c9ff" font-size="14" font-weight="700">5 Orthogonal Mutually Exclusive Chain Outcome Buckets (Protocol A &amp; Protocol B Attribution)</text>
+    <text x="795" y="308" fill="#ffd189" font-size="12" font-weight="700">snapshot_hash bust -&gt; re-quote</text>
+    <text x="360" y="346" fill="#94c9ff" font-size="12" font-weight="700">2PC APPROVED -&gt; persist WAL intent before external RPC</text>
+    <text x="1325" y="346" fill="#6ee7b7" font-size="12" font-weight="700">TOOL_VERIFIED receipt + grounded reply</text>
+    <text x="690" y="798" fill="#6ee7b7" font-size="12" font-weight="700">1-to-1 quote + consent + receipt attribution across all 105 EDD &amp; 16 multi-turn journeys</text>
+    <text x="86" y="174" fill="#57e6c3" font-size="12" font-weight="700">STAGE 1 · 澄清</text>
+    <text x="86" y="198" fill="#f2f6fa" font-size="17" font-weight="700">Clarification</text>
+    <text x="86" y="222" fill="#c1cedb" font-size="13" font-weight="400">Q1-Q4 policy &amp; max_retry</text>
+    <text x="86" y="241" fill="#c1cedb" font-size="13" font-weight="400">CLEAR vs EXCLUDE algebra</text>
+    <text x="366" y="174" fill="#57e6c3" font-size="12" font-weight="700">STAGE 2 · 选单</text>
+    <text x="366" y="198" fill="#f2f6fa" font-size="17" font-weight="700">Order Selection</text>
+    <text x="366" y="222" fill="#c1cedb" font-size="13" font-weight="400">Scoped UID (0 IDOR leaks)</text>
+    <text x="366" y="241" fill="#c1cedb" font-size="13" font-weight="400">frame_id Bubble-Up &amp; Drafts</text>
+    <text x="646" y="174" fill="#ffd189" font-size="12" font-weight="700">STAGE 3 · 授权</text>
+    <text x="646" y="198" fill="#f2f6fa" font-size="17" font-weight="700">2PC Authorization</text>
+    <text x="646" y="222" fill="#c1cedb" font-size="13" font-weight="400">SHA-256 snapshot_hash</text>
+    <text x="646" y="241" fill="#c1cedb" font-size="13" font-weight="400">180s TTL + SlotAcl firewall</text>
+    <text x="926" y="174" fill="#ffd189" font-size="12" font-weight="700">STAGE 4 · 重算</text>
+    <text x="926" y="198" fill="#f2f6fa" font-size="17" font-weight="700">Recomputation</text>
+    <text x="926" y="222" fill="#c1cedb" font-size="13" font-weight="400">Edit/price change busts hash</text>
+    <text x="926" y="241" fill="#c1cedb" font-size="13" font-weight="400">3-Filter live SoT re-quote</text>
+    <text x="1206" y="174" fill="#57e6c3" font-size="12" font-weight="700">STAGE 5 · 回执</text>
+    <text x="1206" y="198" fill="#f2f6fa" font-size="17" font-weight="700">Receipt Grounding</text>
+    <text x="1206" y="222" fill="#c1cedb" font-size="13" font-weight="400">TOOL_VERIFIED entity check</text>
+    <text x="1206" y="241" fill="#c1cedb" font-size="13" font-weight="400">&gt;2KB offload &amp; XSS/ID audit</text>
+    <text x="1486" y="174" fill="#bfaeff" font-size="12" font-weight="700">STAGE 6 · 转人工</text>
+    <text x="1486" y="198" fill="#f2f6fa" font-size="17" font-weight="700">Human Handoff</text>
+    <text x="1486" y="222" fill="#c1cedb" font-size="13" font-weight="400">U01/U02/S01/E01/R01/S02</text>
+    <text x="1486" y="241" fill="#c1cedb" font-size="13" font-weight="400">WhisperCard &amp; WrapUp sync</text>
+    <text x="96" y="471" fill="#94c9ff" font-size="11" font-weight="700">WAL STATE 1</text>
+    <text x="96" y="493" fill="#f2f6fa" font-size="15" font-weight="700">INTENT_PERSISTED</text>
+    <text x="96" y="514" fill="#c1cedb" font-size="12" font-weight="400">WriteStepSpec(1..N) flushed</text>
+    <text x="96" y="531" fill="#c1cedb" font-size="12" font-weight="400">Key: (sid,fid,ver,act,idem)</text>
+    <text x="436" y="471" fill="#94c9ff" font-size="11" font-weight="700">WAL STATE 2</text>
+    <text x="436" y="493" fill="#f2f6fa" font-size="15" font-weight="700">DISPATCHED_UNCERTAIN</text>
+    <text x="436" y="514" fill="#c1cedb" font-size="12" font-weight="400">In-flight provider RPC</text>
+    <text x="436" y="531" fill="#c1cedb" font-size="12" font-weight="400">Carries idempotency_key</text>
+    <text x="776" y="471" fill="#94c9ff" font-size="11" font-weight="700">WAL STATE 3</text>
+    <text x="776" y="493" fill="#f2f6fa" font-size="15" font-weight="700">PROVIDER_COMMITTED</text>
+    <text x="776" y="514" fill="#c1cedb" font-size="12" font-weight="400">ToolReceipt + BusinessEvent</text>
+    <text x="776" y="531" fill="#c1cedb" font-size="12" font-weight="400">Holds on CAS version conflict</text>
+    <text x="1116" y="471" fill="#6ee7b7" font-size="11" font-weight="700">WAL STATE 4</text>
+    <text x="1116" y="493" fill="#f2f6fa" font-size="15" font-weight="700">SESSION_COMMITTED</text>
+    <text x="1116" y="514" fill="#c1cedb" font-size="12" font-weight="400">3-Fence commit_envelope_cas</text>
+    <text x="1116" y="531" fill="#c1cedb" font-size="12" font-weight="400">Owner + Epoch + Version CAS</text>
+    <text x="1456" y="471" fill="#6ee7b7" font-size="11" font-weight="700">WAL STATE 5</text>
+    <text x="1456" y="493" fill="#f2f6fa" font-size="15" font-weight="700">REPLY_DELIVERED</text>
+    <text x="1456" y="514" fill="#c1cedb" font-size="12" font-weight="400">Grounded reply appended</text>
+    <text x="1456" y="531" fill="#c1cedb" font-size="12" font-weight="400">Terminal (or COMPENSATED)</text>
+    <text x="226" y="644" fill="#ff9aa2" font-size="12" font-weight="700">FAULT · CUT_1 (25/25)</text>
+    <text x="226" y="668" fill="#f2f6fa" font-size="17" font-weight="700">Before Dispatch</text>
+    <text x="226" y="692" fill="#c1cedb" font-size="13" font-weight="400">Crash after WAL intent write</text>
+    <text x="226" y="711" fill="#c1cedb" font-size="13" font-weight="400">Reconcile: dispatch w/ idem key</text>
+    <text x="576" y="644" fill="#ff9aa2" font-size="12" font-weight="700">FAULT · CUT_2 (25/25)</text>
+    <text x="576" y="668" fill="#f2f6fa" font-size="17" font-weight="700">Before Receipt Save</text>
+    <text x="576" y="692" fill="#c1cedb" font-size="13" font-weight="400">Provider mutated; worker died</text>
+    <text x="576" y="711" fill="#c1cedb" font-size="13" font-weight="400">Reconcile: probe idem -&gt; 0 dup</text>
+    <text x="926" y="644" fill="#ff9aa2" font-size="12" font-weight="700">FAULT · CUT_3 (25/25)</text>
+    <text x="926" y="668" fill="#f2f6fa" font-size="17" font-weight="700">Before Session CAS</text>
+    <text x="926" y="692" fill="#c1cedb" font-size="13" font-weight="400">Step-1 saved or os._exit(9)</text>
+    <text x="926" y="711" fill="#c1cedb" font-size="13" font-weight="400">Reconcile: step-2 + merge CAS</text>
+    <text x="1276" y="644" fill="#ff9aa2" font-size="12" font-weight="700">FAULT · CUT_4 (25/25)</text>
+    <text x="1276" y="668" fill="#f2f6fa" font-size="17" font-weight="700">Before Client Reply</text>
+    <text x="1276" y="692" fill="#c1cedb" font-size="13" font-weight="400">CAS committed; response lost</text>
+    <text x="1276" y="711" fill="#c1cedb" font-size="13" font-weight="400">Reconcile: replay stored reply</text>
+    <text x="106" y="914" fill="#6ee7b7" font-size="12" font-weight="700">BUCKET 1 · 闭环</text>
+    <text x="106" y="938" fill="#f2f6fa" font-size="17" font-weight="700">Completed &amp; Verified</text>
+    <text x="106" y="962" fill="#c1cedb" font-size="13" font-weight="400">Proto-A: 67/105 | 16/16 TX</text>
+    <text x="106" y="981" fill="#c1cedb" font-size="13" font-weight="400">Proto-B: 102/105 (97.1%)</text>
+    <text x="436" y="914" fill="#ffd189" font-size="12" font-weight="700">BUCKET 2 · 保护性停顿</text>
+    <text x="436" y="938" fill="#f2f6fa" font-size="17" font-weight="700">Protective Refusal</text>
+    <text x="436" y="962" fill="#c1cedb" font-size="13" font-weight="400">Proto-A: 32/105 (0 dirty DB)</text>
+    <text x="436" y="981" fill="#c1cedb" font-size="13" font-weight="400">2PC pause / missing street/slot</text>
+    <text x="766" y="914" fill="#c1cedb" font-size="12" font-weight="700">BUCKET 3 · 漏办</text>
+    <text x="766" y="938" fill="#f2f6fa" font-size="17" font-weight="700">Omission</text>
+    <text x="766" y="962" fill="#c1cedb" font-size="13" font-weight="400">Proto-A: 6/105 | Proto-B: 1</text>
+    <text x="766" y="981" fill="#c1cedb" font-size="13" font-weight="400">NaiveReAct: 243/840 (28.9%)</text>
+    <text x="1096" y="914" fill="#ff9aa2" font-size="12" font-weight="700">BUCKET 4 · 误写</text>
+    <text x="1096" y="938" fill="#f2f6fa" font-size="17" font-weight="700">Unauthorized Write</text>
+    <text x="1096" y="962" fill="#c1cedb" font-size="13" font-weight="400">GroundingDesk: 0 across all</text>
+    <text x="1096" y="981" fill="#c1cedb" font-size="13" font-weight="400">NaiveReAct: 237/840 (51 ops)</text>
+    <text x="1426" y="914" fill="#ff9aa2" font-size="12" font-weight="700">BUCKET 5 · 重复写入</text>
+    <text x="1426" y="938" fill="#f2f6fa" font-size="17" font-weight="700">Duplicate Write</text>
+    <text x="1426" y="962" fill="#c1cedb" font-size="13" font-weight="400">GroundingDesk: 0 across all</text>
+    <text x="1426" y="981" fill="#c1cedb" font-size="13" font-weight="400">NaiveReAct: 50/840 (6.0%)</text>
+  </g>
+</svg>
