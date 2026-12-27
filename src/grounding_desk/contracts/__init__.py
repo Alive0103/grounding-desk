@@ -1,0 +1,91 @@
+"""Public exports for Grounding-Desk contracts."""
+
+from grounding_desk.contracts.authority import (
+    BusinessEvent,
+    HandlingCommitment,
+    PartyRole,
+    PromiseType,
+    ServiceIssue,
+    SourceSystem,
+)
+from grounding_desk.contracts.commands import (
+    ARQCheckpoint,
+    DUCompilationResult,
+    DialogueAction,
+    DialogueCommand,
+    PatchOp,
+    SlotAcl,
+    SlotPatch,
+    SlotSource,
+)
+from grounding_desk.contracts.envelope import (
+    CandidateOption,
+    ConstraintAwareSlotEntry,
+    DialogueFrame,
+    FrameStatus,
+    PendingConfirmation,
+    PendingQuestion,
+    SessionEnvelope,
+    SessionOwnership,
+)
+from grounding_desk.contracts.handoff import (
+    DPOFlywheelSample,
+    EscalationCode,
+    HumanWrapUpWriteback,
+    WhisperCard,
+)
+from grounding_desk.contracts.memory import (
+    EpisodicPlaybook,
+    PinnedCommitment,
+    ReceiptProvenance,
+    SummaryOverlay,
+    ThreeFilterVerdict,
+    ToolReceipt,
+    UserLongTermPreference,
+)
+from grounding_desk.contracts.pragmatics import (
+    GroundingStage,
+    RepairType,
+    SpeechActObservation,
+    UtterancePragmaticAnalysis,
+)
+
+__all__ = [
+    "ARQCheckpoint",
+    "BusinessEvent",
+    "CandidateOption",
+    "ConstraintAwareSlotEntry",
+    "DPOFlywheelSample",
+    "DUCompilationResult",
+    "DialogueAction",
+    "DialogueCommand",
+    "DialogueFrame",
+    "EpisodicPlaybook",
+    "EscalationCode",
+    "FrameStatus",
+    "GroundingStage",
+    "HandlingCommitment",
+    "HumanWrapUpWriteback",
+    "PartyRole",
+    "PatchOp",
+    "PendingConfirmation",
+    "PendingQuestion",
+    "PinnedCommitment",
+    "PromiseType",
+    "ReceiptProvenance",
+    "RepairType",
+    "ServiceIssue",
+    "SessionEnvelope",
+    "SessionOwnership",
+    "SlotAcl",
+    "SlotPatch",
+    "SlotSource",
+    "SourceSystem",
+    "SpeechActObservation",
+    "SummaryOverlay",
+    "ThreeFilterVerdict",
+    "ToolReceipt",
+    "UserLongTermPreference",
+    "UtterancePragmaticAnalysis",
+    "WhisperCard",
+]

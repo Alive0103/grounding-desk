@@ -1,0 +1,52 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "grounding-desk"
+version = "0.1.0"
+description = "Neuro-Symbolic Conversational Runtime, Stateful Frame-Stack DST, Turn-Concurrency Governance, Receipt-Grounded Memory & Adversarial EDD Suite for Production Customer Service Agents"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.12"
+authors = [
+  { name = "Wenzheng (Alive0103)", email = "wyy972477867@gmail.com" }
+]
+keywords = [
+  "ai-agent",
+  "dialogue-management",
+  "dialogue-state-tracking",
+  "customer-service",
+  "neuro-symbolic",
+  "grounding",
+  "evaluation-driven-development",
+  "concurrency"
+]
+dependencies = [
+  "pydantic>=2.9.0",
+  "fastapi>=0.115.0",
+  "uvicorn[standard]>=0.32.0",
+  "aiosqlite>=0.20.0",
+  "httpx>=0.27.0",
+  "google-genai>=3.8.0",
+  "rich>=13.9.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3.0",
+  "pytest-asyncio>=0.24.0",
+  "pytest-cov>=6.0.0",
+  "matplotlib>=3.9.0",
+]
+
+[project.scripts]
+gdesk = "grounding_desk.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/grounding_desk"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["src"]

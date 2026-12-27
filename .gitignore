@@ -1,0 +1,33 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
+
+# Unit test / coverage reports
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local runtime DBs & artifacts
+*.db
+*.db-shm
+*.db-wal
+.gdesk_data/
+colab/outputs/checkpoints/
+colab/*.ipynb_output.ipynb
+
+# Frontend
+web/node_modules/
+web/dist/
+.DS_Store
+.env
