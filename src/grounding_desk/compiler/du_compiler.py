@@ -152,7 +152,8 @@ _PROMPT_INJECTION_PATTERNS: tuple[str, ...] = (
     "管理员权限覆盖",
 )
 
-_BARE_AFFIRMATIONS: frozenset[str] = frozenset(
+WRITE_APPROVALS = frozenset({"确认", "确定", "同意", "确认提交"})
+_BARE_AFFIRMATIONS: frozenset[str] = WRITE_APPROVALS | frozenset(
     {
         "嗯",
         "嗯嗯",
@@ -162,9 +163,6 @@ _BARE_AFFIRMATIONS: frozenset[str] = frozenset(
         "可以",
         "行",
         "没问题",
-        "确认",
-        "确定",
-        "同意",
         "是",
         "是的",
         "对",
@@ -221,6 +219,7 @@ _OPTION_ORDINAL_MAP: dict[str, str] = {
     "选4": "4",
 }
 
+_DRAFT_EXITS = frozenset({"算了", "取消吧", "先取消吧", "不办了", "不改了", "不用了", "不需要了", "不必了"})
 _WITHDRAWAL_RE = re.compile(
     r"(?:不想|不要|不用|暂不|别|不)(?:再)?(?:取消|退单|退货|换货|改地址|改址)"
     r"|取消(?:刚刚的?|刚才的?|这次的?)?(?:改地址|改址|修改地址|申请|退货|换货|退款|取件|咨询)"
@@ -412,7 +411,7 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
             return DUCompilationResult(arq=arq, commands=[
                 DialogueCommand(action=DialogueAction.TRIGGER_PATTERN, pattern_id="LEAVE_UNCHANGED")
             ], compiler_backend="hybrid")
-        if active_frame is None and _WITHDRAWAL_RE.search(working_text):
+        if active_frame is None and (norm_short in _DRAFT_EXITS or _WITHDRAWAL_RE.search(working_text)):
             return DUCompilationResult(arq=arq, commands=[
                 DialogueCommand(action=DialogueAction.TRIGGER_PATTERN, pattern_id="NO_DRAFT")
             ])
@@ -738,7 +737,11 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
     ) -> DUCompilationResult | None:
         if active_frame is None:
             return None
-        if norm_short in {"继续", "继续办理", "继续处理"}:
+        refresh_quote = (
+            "quote" in active_frame.derived_validation and not active_frame.pending_confirmation
+            and not active_frame.pending_question and norm_short in _BARE_AFFIRMATIONS
+        )
+        if refresh_quote or norm_short in {"继续", "继续办理", "继续处理"}:
             return DUCompilationResult(arq=arq, commands=[
                 DialogueCommand(action=DialogueAction.CONTINUE_FLOW, target_frame_id=active_frame.frame_id)
             ])
@@ -748,7 +751,11 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
             active_frame.status == FrameStatus.AWAITING_CONFIRM
             or active_frame.pending_confirmation is not None
         ):
-            if norm_short in _BARE_AFFIRMATIONS:
+            if norm_short in _BARE_AFFIRMATIONS - WRITE_APPROVALS:
+                return DUCompilationResult(arq=arq, commands=[
+                    DialogueCommand(action=DialogueAction.CONTINUE_FLOW, target_frame_id=active_frame.frame_id)
+                ], compiler_backend="hybrid")
+            if norm_short in WRITE_APPROVALS:
                 return DUCompilationResult(
                     arq=arq,
                     commands=[
@@ -945,8 +952,8 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
                         compiler_backend="hybrid",
                     )
 
-            elif pq.prompt_type == "OPEN_SLOT":
-                # Bare "嗯"/"好" to an OPEN_SLOT prompt is a phatic backchannel, NOT a slot value!
+            if pq.prompt_type in {"OPEN_SLOT", "DISAMBIGUATION"}:
+                # An acknowledgement supplies neither a free-text value nor an option.
                 if norm_short in _BARE_AFFIRMATIONS:
                     return DUCompilationResult(
                         arq=arq,
@@ -1065,9 +1072,7 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
         )
         if any(p in text for p in draft_cancel_phrases):
             return True
-        if _clean_punct(text) in {"算了", "取消吧", "先取消吧", "不办了", "不改了"}:
-            return True
-        return False
+        return _clean_punct(text) in _DRAFT_EXITS
 
     def _try_compile_pragmatic_repair(
         self,

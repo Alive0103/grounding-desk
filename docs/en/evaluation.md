@@ -34,7 +34,7 @@ uv run --frozen python examples/misses.py R1-19 R2-03
 uv run --frozen python examples/transactions.py
 ```
 
-The first command saves `grounded.json`, `baseline.json` and `benchmark.json`, with trial verdicts in the first two. Omit IDs from the second to group all misses and try selected hypothetical continuations in independent sandboxes. The third writes [13 supplemental transcripts](../reports/transactions.md), covering 40 turns and 10 simulated writes. Neither set of additional turns changes the original scores.
+The first command saves `grounded.json`, `baseline.json` and `benchmark.json`, with trial verdicts in the first two. Omit IDs from the second to group all misses and try selected hypothetical continuations in independent sandboxes. The third writes [16 supplemental transcripts](../reports/transactions.md), covering 53 turns and 12 simulated writes. Neither set of additional turns changes the original scores.
 
 Copy a new `benchmark.json` into `src/grounding_desk/reports/` to update the UI. Run `uv run --frozen --extra dev python examples/benchmark_chart.py` to redraw the plots.
 

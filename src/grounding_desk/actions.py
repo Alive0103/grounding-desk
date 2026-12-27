@@ -134,7 +134,11 @@ class _Turn:
     def choose_order(self) -> Action:
         previous = self.frame.pending_question
         entry = self.frame.local_slots.get("order_id")
-        if (previous and previous.target_slot == "order_id") or (entry and entry.source == SlotSource.HISTORICAL_PREFILL):
+        # An empty patch leaves the choice open. Rejecting the list creates an empty slot.
+        rejected = previous and previous.target_slot == "order_id" and (
+            previous.prompt_type == "OPEN_SLOT" or entry is not None
+        )
+        if rejected or (entry and entry.source == SlotSource.HISTORICAL_PREFILL):
             return self.ask("order_id", prompt="请直接输入要办理的订单号。")
         data = self.call("list_user_orders")
         if not data:

@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from .actions import Action, execute, lookup, prepare
 from .compiler import BUTTON_PREFIX, BaseDUCompiler, DeterministicHybridDUCompiler
+from .compiler.du_compiler import WRITE_APPROVALS
 from .concurrency.turn_coordinator import sanitize_dangling_tool_calls
 from .contracts import (
     BusinessEvent, DialogueAction, DialogueCommand, DUCompilationResult, EscalationCode,
@@ -127,7 +128,10 @@ class GroundingDesk:
         if DialogueAction.CONFIRM_ACTION in actions:
             frame = env.active_frame
             pc = frame and frame.pending_confirmation
-            consent = text.rstrip("。！!") in {"确认", "确定", "同意", "确认提交"} or text in self.issued
+            consent = text.rstrip("。！!") in WRITE_APPROVALS or (
+                text.startswith(BUTTON_PREFIX) and text in self.issued
+                and json.loads(text[len(BUTTON_PREFIX):]).get("action") == "CONFIRM_ACTION"
+            )
             if (not pc or pc.bound_state_version != env.state_version or not consent
                     or len(du.commands) != 1 or du.patches):
                 if frame:
