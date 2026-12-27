@@ -454,6 +454,14 @@ class StackReducer:
                 continue
 
             ops = {p.op for _, p in group}
+            # A choice and distinct negative constraints can coexist in one utterance.
+            if ops in ({PatchOp.SET, PatchOp.EXCLUDE}, {PatchOp.CORRECT, PatchOp.EXCLUDE}):
+                choices = [p for _, p in group if p.op != PatchOp.EXCLUDE]
+                excluded = [p for _, p in group if p.op == PatchOp.EXCLUDE]
+                values = {str(p.value) for p in choices}
+                if len(values) == 1 and not values.intersection(str(p.value) for p in excluded):
+                    accepted_pairs.extend((frame, p) for p in [*excluded, choices[0]])
+                    continue
             has_conflict = False
             if len(ops) > 1:
                 has_conflict = True

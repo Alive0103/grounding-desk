@@ -376,7 +376,9 @@ class AdversarialUserSimulator:
             if turn.modality == "HUMAN_WRAP_UP" and turn.human_wrap_up is not None:
                 wrap_up_entities.extend(turn.human_wrap_up.new_verified_entities)
                 if hasattr(agent, "apply_human_wrap_up"):
-                    agent.apply_human_wrap_up(turn.human_wrap_up)
+                    agent.apply_human_wrap_up(turn.human_wrap_up.model_copy(
+                        update={"session_id": f"sess_{scenario.scenario_id.lower()}_s{trial_seed}"}
+                    ))
                 final_ownership = SessionOwnership.AI_ACTIVE
                 turn_records.append(
                     SimulatedTurnRecord(

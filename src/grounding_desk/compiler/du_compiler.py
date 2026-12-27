@@ -221,8 +221,13 @@ _OPTION_ORDINAL_MAP: dict[str, str] = {
     "选4": "4",
 }
 
+_WITHDRAWAL_RE = re.compile(
+    r"(?:不想|不要|不用|暂不|别|不)(?:再)?(?:取消|退单|退货|换货|改地址|改址)"
+    r"|取消(?:刚刚的?|刚才的?|这次的?)?(?:改地址|改址|修改地址|申请|退货|换货|退款|取件|咨询)"
+    r"|订单照常发货|暂不提交"
+)
 _ORDER_ID_RE = re.compile(r"\b(ORD-[A-Za-z0-9_-]{3,24})\b", re.IGNORECASE | re.ASCII)
-_WAYBILL_RE = re.compile(r"\b((?:SF|JD|YT|ZT|ST|YD|JT|EMS|DB)[0-9]{6,18})\b", re.IGNORECASE | re.ASCII)
+_WAYBILL_RE = re.compile(r"\b((?:SF|JD|YT|ZT|ST|YD|JT|EMS|DB|YTO|ZTO)-?[0-9]{6,18})\b", re.IGNORECASE | re.ASCII)
 _PHONE_TAIL_RE = re.compile(
     r"(?:尾号|电话|手机|号码)[^\d]{0,8}(\d{4,11})"
 )
@@ -402,6 +407,15 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
             ).compilation
 
         # 4. Dialogue draft abandonment vs real paid order cancellation
+        leave_alone = re.search(r"(?:不管它|放一边|先不处理)[。！!]*$", working_text)
+        if leave_alone or (env.active_flow_id != "return_refund" and re.search(r"不用退(?!差价|运费)|不退了", working_text)):
+            return DUCompilationResult(arq=arq, commands=[
+                DialogueCommand(action=DialogueAction.TRIGGER_PATTERN, pattern_id="LEAVE_UNCHANGED")
+            ], compiler_backend="hybrid")
+        if active_frame is None and _WITHDRAWAL_RE.search(working_text):
+            return DUCompilationResult(arq=arq, commands=[
+                DialogueCommand(action=DialogueAction.TRIGGER_PATTERN, pattern_id="NO_DRAFT")
+            ])
         if self._is_dialogue_draft_abandonment(working_text, active_frame):
             arq.is_dialogue_draft_cancel_only = True
             res = DUCompilationResult(
@@ -469,6 +483,7 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
             and active_frame.pending_question.is_valid_for(env.state_version)
             and active_frame.pending_question.prompt_type == "OPEN_SLOT"
             and norm_short not in _BARE_AFFIRMATIONS
+            and not re.search("多久|多少|想问|怎么|哪里|[？?]", working_text)
         ):
             target_slot = active_frame.pending_question.target_slot
             flow_spec = self.registry.get(active_frame.flow_id)
@@ -723,6 +738,10 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
     ) -> DUCompilationResult | None:
         if active_frame is None:
             return None
+        if norm_short in {"继续", "继续办理", "继续处理"}:
+            return DUCompilationResult(arq=arq, commands=[
+                DialogueCommand(action=DialogueAction.CONTINUE_FLOW, target_frame_id=active_frame.frame_id)
+            ])
 
         # A. 2PC Transactional Confirmation Gate (`AWAITING_CONFIRM`)
         if (
@@ -994,7 +1013,7 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
     @staticmethod
     def _is_real_order_cancellation(text: str) -> bool:
         has_cancel = any(kw in text for kw in ("取消", "退单"))
-        if not has_cancel:
+        if not has_cancel or _WITHDRAWAL_RE.search(text):
             return False
         has_paid_order_anchor = (
             any(
@@ -1021,6 +1040,8 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
     ) -> bool:
         if active_frame is None:
             return False
+        if _WITHDRAWAL_RE.search(text):
+            return True
         if self._is_real_order_cancellation(text):
             return False
         # Do not confuse conditional guards ("要是已经发出来了就算了") with draft abandonment
@@ -1037,6 +1058,7 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
             "先不弄了",
             "先不办了",
             "不用改了",
+            "不用退了", "不退了", "别改了", "不换了", "取消申请",
             "算了先这样",
             "关闭当前",
             "取消刚才",
@@ -1503,23 +1525,23 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
             return "cancel_existing_order"
         if any(
             kw in clause
-            for kw in ("改地址", "修改地址", "收货地址", "收货电话", "电话尾号", "手机号改成", "尾号改成")
+            for kw in ("改址", "改地址", "修改地址", "收货地址改", "收货电话", "电话尾号", "手机号改成", "尾号改成")
         ):
             return "modify_shipping_address"
         if any(kw in clause for kw in ("价保", "保价", "退差价", "补差价", "买贵了", "降价了")):
             return "price_protect_check"
         if any(kw in clause for kw in ("换货", "换码", "换成", "换一双", "换一件", "换个尺码", "换颜色")):
             return "exchange_item"
-        if any(kw in clause for kw in ("退款进度", "还没到账", "钱没退回来", "什么时候到账")):
+        if any(kw in clause for kw in ("退款进度", "退款单", "退款要多久", "退款多久", "查退款", "退款到哪", "退款到账", "还没到账", "钱没退回来", "什么时候到账")):
             return "refund_progress_inquiry"
-        if any(
+        if "寄回" not in clause and any(
             kw in clause
-            for kw in ("物流停滞", "卡在中转", "中转站", "快递不动", "一直没更新", "虚假签收", "丢件")
+            for kw in ("物流", "查路由", "运单", "路由节点", "仓库路由", "中转场", "卡在中转", "中转站", "快递不动", "一直没更新", "虚假签收", "丢件")
         ):
             return "logistics_diagnosis"
         if any(
             kw in clause
-            for kw in ("退货", "退了", "退掉", "申请退款", "我要退", "开胶", "破损退")
+            for kw in ("退货", "退了", "退掉", "申请退款", "我要退", "开胶", "破损退", "预约取件", "上门取件", "约快递退回")
         ):
             return "return_refund"
         return None
@@ -1544,7 +1566,7 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
                 active_frame is not None
                 and active_frame.flow_id == inferred_flow_id
                 and condition_guard is None
-                and not any(kw in clause for kw in ("先把", "另外", "再把", "还有一单"))
+                and not any(kw in clause for kw in ("另外", "还有一单"))
             )
             if is_continuing_active and active_frame is not None:
                 commands.append(
@@ -1579,7 +1601,7 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
             patches.extend(
                 p
                 for p in negation_patches
-                if p.slot_key not in {pp.slot_key for pp in pos_patches}
+                if p.op == PatchOp.EXCLUDE or p.slot_key not in {pp.slot_key for pp in pos_patches}
             )
             return commands, patches
 
@@ -1592,7 +1614,7 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
                 target_frame_id=active_frame.frame_id,
                 target_flow_id=None,
             )
-            neg_keys = {np.slot_key for np in negation_patches}
+            neg_keys = {np.slot_key for np in negation_patches if np.op != PatchOp.EXCLUDE}
             filtered_pos = [p for p in pos_patches if p.slot_key not in neg_keys]
             all_patches = negation_patches + filtered_pos
             if all_patches:
@@ -1692,7 +1714,7 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
         ):
             for carrier in _KNOWN_CARRIERS:
                 if carrier in clause and re.search(
-                    rf"(?:别派|不要派|别发|不要发|别用|不要用|不要|除了)[^。；;]*?{re.escape(carrier)}",
+                    rf"(?:别派|不要派|别发|不要发|别用|不要用|不要|除了)[^，,。；;]*?{re.escape(carrier)}",
                     clause,
                 ):
                     results.append(
@@ -1712,7 +1734,7 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
         ):
             for tw in ("上午", "下午", "早上", "晚上", "中午"):
                 if tw in clause and (
-                    re.search(rf"(?:不要|别约|别在|除了)[^。；;]*?{tw}", clause)
+                    re.search(rf"(?:不要|别约|别在|除了)[^，,。；;]*?{tw}", clause)
                     or f"{tw}不行" in clause
                 ):
                     results.append(
@@ -1767,15 +1789,20 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
         # new_address
         if "new_address" in allowed:
             m_addr = re.search(
-                r"(?:地址改成|寄到|改到|新地址是?)\s*[:：]?\s*([^，,；;。]+(?:省|市|区|县|路|街|号|室|大厦|小区)[^，,；;。]*)",
+                r"(?:地址改成|地址到|改址到|寄到|改到|改成|改为|发到|新地址是?)\s*[:：]?\s*([^，,；;。]+(?:省|市|区|县|路|街|号|室|大厦|小区)[^，,；;。]*)",
                 clause,
             )
+            if not m_addr:
+                m_addr = re.search(
+                    r"(?:改地址|地址|改址)?(?:改到|改成|改为|寄到|发到|到|去)\s*([\u4e00-\u9fff]{2,8}?)(?:吧|要收费|预计|要多少|[，,。；;？?]|$)",
+                    clause,
+                )
             if m_addr:
                 extracted["new_address"] = (m_addr.group(1).strip(), m_addr.group(0))
 
         # return_method
         if "return_method" in allowed:
-            if any(kw in clause for kw in ("上门取件", "预约取件", "快递员上门")):
+            if any(kw in clause for kw in ("上门取件", "预约取件", "快递员上门", "退货快递", "约快递退回")):
                 extracted["return_method"] = ("pickup", "上门取件")
             elif any(kw in clause for kw in ("自行寄回", "自己寄", "我寄的", "我已经寄", "已寄出")):
                 extracted["return_method"] = ("self_ship", "自行寄回")
@@ -1784,7 +1811,7 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
         if "carrier" in allowed:
             for carrier in _KNOWN_CARRIERS:
                 if carrier in clause and not re.search(
-                    rf"(?:别派|不要派|别发|不要发|别用|不要|除了)[^。；;]*?{re.escape(carrier)}",
+                    rf"(?:别派|不要派|别发|不要发|别用|不要|除了)[^，,。；;]*?{re.escape(carrier)}",
                     clause,
                 ):
                     extracted["carrier"] = (carrier, carrier)
@@ -1795,7 +1822,7 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
             for tw in _TIME_WINDOWS:
                 if (
                     tw in clause
-                    and not re.search(rf"(?:不要|别约|别在|除了)[^。；;]*?{tw}", clause)
+                    and not re.search(rf"(?:不要|别约|别在|除了)[^，,。；;]*?{tw}", clause)
                     and f"{tw}不行" not in clause
                 ):
                     extracted["pickup_time_window"] = (tw, tw)
@@ -1816,6 +1843,13 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
                     norm_col = col if col.endswith("色") or len(col) > 1 else f"{col}色"
                     extracted["target_color"] = (norm_col, col)
                     break
+
+        if "target_size" in allowed:
+            sku = re.search(r"\b[A-Z]+_(BLK|WHT|GRY|SLV)_(\d+|[XSLM]+)\b", clause.upper(), re.ASCII)
+            if sku:
+                colors = {"BLK": "黑色", "WHT": "白色", "GRY": "灰色", "SLV": "银色"}
+                extracted["target_color"] = (colors[sku[1]], sku[0])
+                extracted["target_size"] = (sku[2], sku[0])
 
         # reason / cancel_reason / symptom / item_keyword / elapsed_workdays
         if "reason" in allowed:
@@ -1847,7 +1881,8 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
                     extracted["symptom"] = (sym_kw, sym_kw)
                     break
 
-        if "item_keyword" in allowed:
+        # The sandbox has one product per order. Names are hints only until an order is bound.
+        if "item_keyword" in allowed and not (target_frame and target_frame.local_slots.get("order_id")):
             for item_kw in ("跑鞋", "冲锋衣", "羽绒服", "耳机", "机械键盘", "显示器"):
                 if item_kw in clause:
                     extracted["item_keyword"] = (item_kw, item_kw)

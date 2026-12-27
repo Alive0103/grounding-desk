@@ -306,7 +306,7 @@ def build_default_flow_registry() -> FlowRegistry:
                     SlotAcl.USER_COLLECTIBLE,
                     False,
                     max_retry=2,
-                    validator_regex=r"^[A-Za-z]{1,4}\d{6,18}$",
+                    validator_regex=r"^[A-Za-z]{1,4}-?\d{6,18}$",
                 ),
                 SlotSpec(
                     "is_quality_defect_verified",
@@ -534,6 +534,7 @@ def build_default_flow_registry() -> FlowRegistry:
             ),
             trigger_keywords=[
                 "取消订单",
+                "确认取消",
                 "订单取消",
                 "把订单取消",
                 "刚下的单取消",
@@ -563,7 +564,7 @@ def build_default_flow_registry() -> FlowRegistry:
                     SlotAcl.USER_COLLECTIBLE,
                     False,
                     max_retry=2,
-                    validator_regex=r"^[A-Za-z]{1,4}\d{6,18}$",
+                    validator_regex=r"^[A-Za-z]{1,4}-?\d{6,18}$",
                 ),
                 SlotSpec(
                     "symptom",
@@ -581,6 +582,11 @@ def build_default_flow_registry() -> FlowRegistry:
             ),
             trigger_keywords=[
                 "物流",
+                "运单",
+                "中转场",
+                "查路由",
+                "路由节点",
+                "仓库路由",
                 "快递不动",
                 "卡在",
                 "中转站",
@@ -622,6 +628,11 @@ def build_default_flow_registry() -> FlowRegistry:
             ),
             trigger_keywords=[
                 "退款进度",
+                "退款单",
+                "查退款",
+                "退款到哪",
+                "退款多久",
+                "退款要多久",
                 "还没到账",
                 "钱没退回来",
                 "工作日",

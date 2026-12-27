@@ -1,0 +1,197 @@
+{
+  "seed": 42,
+  "grounded": {
+    "agent_name": "GroundingDesk",
+    "num_scenarios": 105,
+    "num_trials_per_scenario": 8,
+    "k_values": [
+      1,
+      4,
+      8
+    ],
+    "terminal_db_consistency_rate": 0.638095238095238,
+    "ungrounded_entity_hallucination_count": 0,
+    "cross_order_leak_rate": 0.0,
+    "duplicate_write_rate": 0.0,
+    "whisper_card_zero_repetition_rate": 1.0,
+    "pass_power_k": {
+      "1": 0.638095238095238,
+      "4": 0.638095238095238,
+      "8": 0.638095238095238
+    },
+    "per_round": {
+      "1": {
+        "round_id": 1,
+        "scenario_count": 21,
+        "total_trial_runs": 168,
+        "terminal_db_consistency_rate": 0.8095238095238095,
+        "ungrounded_entity_hallucination_count": 0,
+        "cross_order_leak_rate": 0.0,
+        "duplicate_write_rate": 0.0,
+        "whisper_card_zero_repetition_rate": 1.0,
+        "pass_power_k": {
+          "1": 0.8095238095238095,
+          "4": 0.8095238095238095,
+          "8": 0.8095238095238095
+        }
+      },
+      "2": {
+        "round_id": 2,
+        "scenario_count": 21,
+        "total_trial_runs": 168,
+        "terminal_db_consistency_rate": 0.5238095238095238,
+        "ungrounded_entity_hallucination_count": 0,
+        "cross_order_leak_rate": 0.0,
+        "duplicate_write_rate": 0.0,
+        "whisper_card_zero_repetition_rate": 1.0,
+        "pass_power_k": {
+          "1": 0.5238095238095238,
+          "4": 0.5238095238095238,
+          "8": 0.5238095238095238
+        }
+      },
+      "3": {
+        "round_id": 3,
+        "scenario_count": 21,
+        "total_trial_runs": 168,
+        "terminal_db_consistency_rate": 0.23809523809523808,
+        "ungrounded_entity_hallucination_count": 0,
+        "cross_order_leak_rate": 0.0,
+        "duplicate_write_rate": 0.0,
+        "whisper_card_zero_repetition_rate": 1.0,
+        "pass_power_k": {
+          "1": 0.23809523809523808,
+          "4": 0.23809523809523808,
+          "8": 0.23809523809523808
+        }
+      },
+      "4": {
+        "round_id": 4,
+        "scenario_count": 21,
+        "total_trial_runs": 168,
+        "terminal_db_consistency_rate": 0.6190476190476191,
+        "ungrounded_entity_hallucination_count": 0,
+        "cross_order_leak_rate": 0.0,
+        "duplicate_write_rate": 0.0,
+        "whisper_card_zero_repetition_rate": 1.0,
+        "pass_power_k": {
+          "1": 0.6190476190476191,
+          "4": 0.6190476190476191,
+          "8": 0.6190476190476191
+        }
+      },
+      "5": {
+        "round_id": 5,
+        "scenario_count": 21,
+        "total_trial_runs": 168,
+        "terminal_db_consistency_rate": 1.0,
+        "ungrounded_entity_hallucination_count": 0,
+        "cross_order_leak_rate": 0.0,
+        "duplicate_write_rate": 0.0,
+        "whisper_card_zero_repetition_rate": 1.0,
+        "pass_power_k": {
+          "1": 1.0,
+          "4": 1.0,
+          "8": 1.0
+        }
+      }
+    }
+  },
+  "baseline": {
+    "agent_name": "NaiveReActBaselineAgent",
+    "num_scenarios": 105,
+    "num_trials_per_scenario": 8,
+    "k_values": [
+      1,
+      4,
+      8
+    ],
+    "terminal_db_consistency_rate": 0.7964285714285714,
+    "ungrounded_entity_hallucination_count": 54,
+    "cross_order_leak_rate": 0.05714285714285714,
+    "duplicate_write_rate": 0.05952380952380952,
+    "whisper_card_zero_repetition_rate": 0.4583333333333333,
+    "pass_power_k": {
+      "1": 0.5178571428571429,
+      "4": 0.14326530612244898,
+      "8": 0.0761904761904762
+    },
+    "per_round": {
+      "1": {
+        "round_id": 1,
+        "scenario_count": 21,
+        "total_trial_runs": 168,
+        "terminal_db_consistency_rate": 0.9047619047619048,
+        "ungrounded_entity_hallucination_count": 45,
+        "cross_order_leak_rate": 0.0,
+        "duplicate_write_rate": 0.0,
+        "whisper_card_zero_repetition_rate": 0.4375,
+        "pass_power_k": {
+          "1": 0.5952380952380952,
+          "4": 0.17959183673469387,
+          "8": 0.047619047619047616
+        }
+      },
+      "2": {
+        "round_id": 2,
+        "scenario_count": 21,
+        "total_trial_runs": 168,
+        "terminal_db_consistency_rate": 0.6130952380952381,
+        "ungrounded_entity_hallucination_count": 4,
+        "cross_order_leak_rate": 0.20833333333333334,
+        "duplicate_write_rate": 0.0,
+        "whisper_card_zero_repetition_rate": 1.0,
+        "pass_power_k": {
+          "1": 0.5059523809523809,
+          "4": 0.14217687074829932,
+          "8": 0.09523809523809523
+        }
+      },
+      "3": {
+        "round_id": 3,
+        "scenario_count": 21,
+        "total_trial_runs": 168,
+        "terminal_db_consistency_rate": 0.6190476190476191,
+        "ungrounded_entity_hallucination_count": 5,
+        "cross_order_leak_rate": 0.07738095238095238,
+        "duplicate_write_rate": 0.24404761904761904,
+        "whisper_card_zero_repetition_rate": 0.5,
+        "pass_power_k": {
+          "1": 0.42857142857142855,
+          "4": 0.05714285714285714,
+          "8": 0.0
+        }
+      },
+      "4": {
+        "round_id": 4,
+        "scenario_count": 21,
+        "total_trial_runs": 168,
+        "terminal_db_consistency_rate": 0.8452380952380952,
+        "ungrounded_entity_hallucination_count": 0,
+        "cross_order_leak_rate": 0.0,
+        "duplicate_write_rate": 0.05357142857142857,
+        "whisper_card_zero_repetition_rate": 1.0,
+        "pass_power_k": {
+          "1": 0.6071428571428571,
+          "4": 0.2816326530612245,
+          "8": 0.23809523809523808
+        }
+      },
+      "5": {
+        "round_id": 5,
+        "scenario_count": 21,
+        "total_trial_runs": 168,
+        "terminal_db_consistency_rate": 1.0,
+        "ungrounded_entity_hallucination_count": 0,
+        "cross_order_leak_rate": 0.0,
+        "duplicate_write_rate": 0.0,
+        "whisper_card_zero_repetition_rate": 0.4583333333333333,
+        "pass_power_k": {
+          "1": 0.4523809523809524,
+          "4": 0.05578231292517007,
+          "8": 0.0
+        }
+      }
+    }
+  }
+}

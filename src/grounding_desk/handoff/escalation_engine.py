@@ -92,7 +92,7 @@ DECLARATIVE_ESCALATION_RULES: dict[EscalationCode, DeclarativeEscalationRule] = 
         target_queue="AUTHORITY_APPROVAL_DESK",
         allow_retention_prompt=False,
         cooldown_seconds=60.0,
-        customer_ack_template="当前申请金额超出自助快速审批额度，已为您同步全部核验单据并转交授权专员处理。",
+        customer_ack_template="这项申请需要专员审核，已转交核验记录。",
     ),
     "E01_SOT_TOOL_FAILURE": DeclarativeEscalationRule(
         code="E01_SOT_TOOL_FAILURE",
@@ -302,6 +302,9 @@ class EscalationEngine:
         commitments: list[PinnedCommitment],
         escalation_code: EscalationCode,
         recent_messages: list[dict[str, Any]],
+        *,
+        focus_order: str | None = None,
+        details: dict[str, Any] | None = None,
     ) -> WhisperCard:
         """Construct a 3-second scannable `WhisperCard` guaranteeing zero customer repetition."""
         verified_slots: dict[str, Any] = {}
@@ -317,6 +320,8 @@ class EscalationEngine:
 
         # Harvest all collected/confirmed slots across active & suspended frames
         for frame in env.frame_stack:
+            if focus_order and frame.positive_slot_values().get("order_id") != focus_order:
+                continue
             if frame.status == FrameStatus.CANCELLED:
                 continue
             for slot_key, entry in frame.local_slots.items():
@@ -341,6 +346,8 @@ class EscalationEngine:
                 f"[T{rcp.turn_index}] {rcp.tool_name} -> {rcp.provenance} (entities={ents_str}{err_suffix})"
             )
             if rcp.provenance == "TOOL_VERIFIED":
+                if rcp.tool_name == "list_user_orders" or (focus_order and focus_order not in rcp.entity_refs):
+                    continue
                 for ent in rcp.entity_refs:
                     if ent not in verified_entities:
                         verified_entities.append(ent)
@@ -357,6 +364,10 @@ class EscalationEngine:
                 unresolved_disagreements.append(
                     f"Tool {rcp.tool_name} failed ({rcp.error_code or 'TOOL_ERROR'})"
                 )
+
+        for key, value in (details or {}).items():
+            verified_slots[key] = value
+            _add_no_reask(key)
 
         # Latest customer utterance preview for Line 1
         latest_user_utterance = ""
@@ -405,6 +416,8 @@ class EscalationEngine:
         escalation_code: EscalationCode,
         recent_messages: list[dict[str, Any]],
         *,
+        focus_order: str | None = None,
+        details: dict[str, Any] | None = None,
         rejected_ai_output: str | None = None,
         now_ts: float | None = None,
     ) -> HandoffTicket:
@@ -420,7 +433,8 @@ class EscalationEngine:
 
         now = now_ts if now_ts is not None else time.time()
         card = self.build_whisper_card(
-            env, receipts, commitments, escalation_code, recent_messages
+            env, receipts, commitments, escalation_code, recent_messages,
+            focus_order=focus_order, details=details,
         )
         rule = DECLARATIVE_ESCALATION_RULES[escalation_code]
 

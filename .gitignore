@@ -23,7 +23,7 @@ htmlcov/
 *.db-shm
 *.db-wal
 .gdesk_data/
-colab/outputs/checkpoints/
+colab/outputs/
 colab/*.ipynb_output.ipynb
 
 # Frontend
