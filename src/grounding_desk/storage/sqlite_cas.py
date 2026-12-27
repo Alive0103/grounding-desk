@@ -200,6 +200,38 @@ CREATE TABLE IF NOT EXISTS preference_delta_wal (
 
 CREATE INDEX IF NOT EXISTS idx_preference_wal_user_seq
     ON preference_delta_wal(user_id, seq);
+
+CREATE TABLE IF NOT EXISTS durable_write_operations (
+    op_id TEXT PRIMARY KEY,
+    composite_group_id TEXT NOT NULL,
+    step_index INTEGER NOT NULL DEFAULT 0,
+    total_steps INTEGER NOT NULL DEFAULT 1,
+    session_id TEXT NOT NULL,
+    authenticated_user_id TEXT NOT NULL,
+    frame_id TEXT NOT NULL,
+    state_version INTEGER NOT NULL,
+    writer_epoch INTEGER NOT NULL DEFAULT 1,
+    action_name TEXT NOT NULL,
+    order_id TEXT,
+    idempotency_key TEXT NOT NULL,
+    intended_params_json TEXT NOT NULL,
+    status TEXT NOT NULL,
+    receipt_id TEXT,
+    provider_receipt_no TEXT,
+    receipt_json TEXT,
+    event_json TEXT,
+    reply_text TEXT,
+    error_detail TEXT,
+    created_at_ts REAL NOT NULL,
+    updated_at_ts REAL NOT NULL,
+    UNIQUE(session_id, frame_id, state_version, action_name, idempotency_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_durable_ops_session_status
+    ON durable_write_operations(session_id, status, step_index);
+
+CREATE INDEX IF NOT EXISTS idx_durable_ops_composite_group
+    ON durable_write_operations(composite_group_id, step_index);
 """
 
 

@@ -1,0 +1,58 @@
+{
+  "research_question": "RQ3: Durable Write-Ahead Operation Ledger & 4-Cut-Point Crash Reconciliation",
+  "seed": 42,
+  "total_trials": 100,
+  "duplicate_effects": 0,
+  "orphan_receipts": 0,
+  "unresolved_states": 0,
+  "recovered_trials": 100,
+  "recovery_rate": 1.0,
+  "mean_recovery_ms": 2.101,
+  "p95_recovery_ms": 3.408,
+  "per_cut_point": {
+    "CUT_1_BEFORE_DISPATCH": {
+      "trials": 25,
+      "recovered": 25,
+      "duplicate_effects": 0,
+      "orphan_receipts": 0,
+      "unresolved_states": 0,
+      "provider_probes_matched": 0,
+      "retried_dispatches": 31,
+      "recovery_rate": 1.0,
+      "mean_recovery_ms": 2.563
+    },
+    "CUT_2_AFTER_PROVIDER_ACCEPT_BEFORE_RECEIPT_SAVE": {
+      "trials": 25,
+      "recovered": 25,
+      "duplicate_effects": 0,
+      "orphan_receipts": 0,
+      "unresolved_states": 0,
+      "provider_probes_matched": 25,
+      "retried_dispatches": 5,
+      "recovery_rate": 1.0,
+      "mean_recovery_ms": 2.262
+    },
+    "CUT_3_AFTER_RECEIPT_BEFORE_SESSION_CAS": {
+      "trials": 25,
+      "recovered": 25,
+      "duplicate_effects": 0,
+      "orphan_receipts": 0,
+      "unresolved_states": 0,
+      "provider_probes_matched": 0,
+      "retried_dispatches": 5,
+      "recovery_rate": 1.0,
+      "mean_recovery_ms": 2.122
+    },
+    "CUT_4_AFTER_SESSION_CAS_BEFORE_REPLY": {
+      "trials": 25,
+      "recovered": 25,
+      "duplicate_effects": 0,
+      "orphan_receipts": 0,
+      "unresolved_states": 0,
+      "provider_probes_matched": 0,
+      "retried_dispatches": 0,
+      "recovery_rate": 1.0,
+      "mean_recovery_ms": 1.456
+    }
+  }
+}

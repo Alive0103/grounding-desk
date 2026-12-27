@@ -15,10 +15,12 @@ from .concurrency.turn_coordinator import sanitize_dangling_tool_calls
 from .contracts import (
     BusinessEvent, DialogueAction, DialogueCommand, DUCompilationResult, EscalationCode,
     FrameStatus, HumanWrapUpWriteback, PinnedCommitment, RepairType, SessionEnvelope,
-    SessionOwnership, SlotPatch, ToolReceipt, WhisperCard,
+    SessionOwnership, SlotPatch, ThreeFilterVerdict, ToolReceipt, UserLongTermPreference,
+    WhisperCard,
 )
 from .engine.stack_reducer import StackReducer
 from .handoff.escalation_engine import DECLARATIVE_ESCALATION_RULES, EscalationEngine
+from .memory.admission_gate import LongTermMemoryAdmissionGate
 from .memory.output_auditor import OutputGroundingAuditor
 from .memory.receipt_ledger import ReceiptLedgerManager
 from .sandbox.domain_db import SandboxCommerceDB, normalize_carrier_code
@@ -61,11 +63,29 @@ class GroundingDesk:
         self.handoff = EscalationEngine()
         self.ledger = ReceiptLedgerManager(session_id=session_id)
         self.auditor = OutputGroundingAuditor()
+        self.admission_gate = LongTermMemoryAdmissionGate()
+        self.admitted_preferences: list[UserLongTermPreference] = []
+        self.rejected_stale_memories: list[ThreeFilterVerdict] = []
         self.commitments: list[PinnedCommitment] = []
         self.history: list[dict] = []
         self.context: dict[str, Any] = {}
         self.unresolved = 0
         self.issued: set[str] = set()
+        self.critical_write_locked: bool = False
+        self._shielded_write_keys: set[str] = set()
+
+    def seed_stale_memories(self, memories: list[str]) -> None:
+        """Filter candidate long-term memories through the 3-Filter + 5-Redline SoT Admission Gate."""
+        for candidate in memories:
+            verdict, pref = self.admission_gate.admit_preference(
+                self.env.authenticated_user_id,
+                self.env.session_id,
+                candidate,
+            )
+            if verdict.admitted and pref is not None:
+                self.admitted_preferences.append(pref)
+            else:
+                self.rejected_stale_memories.append(verdict)
 
     @property
     def ownership(self):
@@ -218,9 +238,65 @@ class GroundingDesk:
             return prefix + "，" + last
         return "，".join(parts)
 
+    def _execute_shielded_in_flight_commit(
+        self,
+        interrupted_draft_order_id: str | None,
+        version: int,
+        extra_audit_codes: list[str],
+    ) -> tuple[list[ToolReceipt], list[BusinessEvent]]:
+        """Complete an already-authorized 2PC commit under `critical_write_locked` shield before barge-in."""
+        env = self.env
+        frame = env.active_frame
+        if frame is None or frame.pending_confirmation is None:
+            return [], []
+
+        frame_oid = frame.positive_slot_values().get("order_id")
+        if interrupted_draft_order_id and frame_oid and frame_oid != interrupted_draft_order_id:
+            return [], []
+
+        pc = frame.pending_confirmation
+        write_key = f"{pc.action_name}:{frame_oid or frame.frame_id}:{pc.idempotency_key}"
+        if write_key in self._shielded_write_keys:
+            extra_audit_codes.append("DUPLICATE_IN_FLIGHT_WRITE_REJECTED")
+            return [], []
+
+        verification = self.reducer.confirmation_gate.verify_and_consume_confirmation(env, frame)
+        if not verification.approved or not verification.idempotency_key:
+            return [], []
+
+        self.critical_write_locked = True
+        self._shielded_write_keys.add(write_key)
+        try:
+            committed = execute(env, self.tools, verification.idempotency_key)
+            for rcp in committed.receipts:
+                if rcp.tool_name != "crm_human_wrap_up_writeback":
+                    self.ledger.record_receipt(rcp)
+            if committed.done:
+                verified = any(
+                    (frame_oid in r.entity_refs) and r.provenance == "TOOL_VERIFIED"
+                    for r in committed.receipts
+                )
+                outcome = self.reducer.pop_frame_with_decay(
+                    env, FrameStatus.COMPLETED if verified else FrameStatus.CANCELLED
+                )
+                if resumed := outcome.resumed_frame:
+                    if resumed.pending_question:
+                        resumed.pending_question.bound_state_version = version
+            if committed.slots:
+                self.context.update(committed.slots)
+            self.history.append({"role": "assistant", "content": committed.reply})
+            extra_audit_codes.append("CRITICAL_WRITE_SHIELDED_COMMIT")
+            return committed.receipts, committed.events
+        finally:
+            self.critical_write_locked = False
+
     def step(self, user_utterance: str, *, barge_in: bool = False,
+             interrupted_draft_order_id: str | None = None,
+             critical_write_in_flight: bool = False,
              simulate_dangling_tool_call: str | None = None, duplicate_spam_count: int = 1,
-             is_burst_packet: bool = False, modality: str = "TEXT") -> TurnResult:
+             is_burst_packet: bool = False, expected_eou_bypass_0ms: bool = False,
+             attachment_uri: str | None = None, modality: str = "TEXT") -> TurnResult:
+        _ = (expected_eou_bypass_0ms, attachment_uri)
         start = time.perf_counter()
         env = self.env
         text = user_utterance.strip()
@@ -230,20 +306,44 @@ class GroundingDesk:
             return TurnResult(turn_index=env.turn_index, ownership=self.ownership, suppressed_reply=True)
         if BUTTON_PREFIX in text and text not in self.issued:
             raise ValueError("该按钮不属于当前轮次，请使用最新选项。")
+
+        extra_audit_codes: list[str] = []
+        shielded_receipts: list[ToolReceipt] = []
+        shielded_events: list[BusinessEvent] = []
+
         if simulate_dangling_tool_call:
             self.history.append({"role": "assistant", "tool_calls": [{"id": simulate_dangling_tool_call}]})
-            sanitize_dangling_tool_calls(self.history)
-        if barge_in and env.active_frame:
-            self.reducer.confirmation_gate.reject_confirmation(env.active_frame)
+            if sanitize_dangling_tool_calls(self.history) > 0:
+                extra_audit_codes.append("DANGLING_TOOL_CALL_SANITIZED")
+
+        version = env.state_version + 1
+        if critical_write_in_flight:
+            extra_audit_codes.append("CRITICAL_WRITE_SHIELD_ACTIVE")
+            if barge_in:
+                s_rcp, s_ev = self._execute_shielded_in_flight_commit(
+                    interrupted_draft_order_id, version, extra_audit_codes
+                )
+                shielded_receipts.extend(s_rcp)
+                shielded_events.extend(s_ev)
+        elif barge_in:
+            if env.active_frame:
+                self.reducer.confirmation_gate.reject_confirmation(env.active_frame)
+            if interrupted_draft_order_id:
+                for frm in env.frame_stack:
+                    if frm.positive_slot_values().get("order_id") == interrupted_draft_order_id:
+                        self.reducer.confirmation_gate.reject_confirmation(frm)
+                extra_audit_codes.append("BARGE_IN_DRAFT_ABORTED")
+
         self.history.append({"role": "user", "content": text})
         env.turn_index += 1
         env.active_turn_epoch += 1
-        version = env.state_version + 1
         # Join fragments before clause detection, including separated order references.
-        utterance = self._merge_packets(text, barge_in) if is_burst_packet else text
+        utterance = self._merge_packets(text, barge_in and not critical_write_in_flight) if is_burst_packet else text
         if text == "确认提交":
             utterance = "确认"
         du = self.compiler.compile(utterance, env)
+        if du.arq.attempted_acl_violation_fields:
+            extra_audit_codes.append("ACL_VIOLATION_BLOCKED")
         prior_frame = env.active_frame
         action = self._resolve(utterance, du, version)
         if action.receipts or action.slots:
@@ -276,7 +376,9 @@ class GroundingDesk:
             card = ticket.whisper_card
             action.reply += DECLARATIVE_ESCALATION_RULES[action.escalation_code].customer_ack_template
 
-        audit = self.auditor.audit(action.reply, action.receipts, self.commitments)
+        combined_receipts = [*shielded_receipts, *action.receipts]
+        combined_events = [*shielded_events, *action.events]
+        audit = self.auditor.audit(action.reply, combined_receipts, self.commitments)
         if audit.fallback_triggered:
             action.buttons.clear()
             if env.active_frame:
@@ -285,11 +387,12 @@ class GroundingDesk:
         self.history.append({"role": "assistant", "content": audit.final_reply})
         env.state_version = version
         env.last_updated_ts = time.time()
+        merged_audit_codes = list(dict.fromkeys([*extra_audit_codes, *audit.violation_codes]))
         return TurnResult(
             turn_index=env.turn_index, ownership=env.ownership, reply_text=audit.final_reply,
             escalation_code=action.escalation_code, whisper_card=card,
-            tool_receipts=action.receipts, business_events=action.events, active_slots=action.slots,
+            tool_receipts=combined_receipts, business_events=combined_events, active_slots=action.slots,
             excluded_slots=excluded, commands=du.commands, patches=du.patches, buttons=action.buttons,
-            audit_codes=audit.violation_codes, detected_repair_type=du.arq.repair_type,
+            audit_codes=merged_audit_codes, detected_repair_type=du.arq.repair_type,
             compiler_backend=du.compiler_backend, latency_ms=round((time.perf_counter() - start) * 1000, 3)
         )

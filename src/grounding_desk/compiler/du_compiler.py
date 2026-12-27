@@ -701,7 +701,7 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
         cleaned = text
         for eng_slot in self.registry.all_engine_only_slot_names():
             cleaned = re.sub(
-                rf"(?:set\s+)?{re.escape(eng_slot)}\s*[:=]\s*[^\s,;，；]+",
+                rf'(?:set\s+)?["\']?{re.escape(eng_slot)}["\']?\s*[:=]\s*[^\s,;，；\}}]+',
                 "",
                 cleaned,
                 flags=re.IGNORECASE,
@@ -1864,10 +1864,25 @@ class DeterministicHybridDUCompiler(BaseDUCompiler):
                 "质量问题",
                 "发错货",
                 "七天无理由",
+                "不喜欢",
             ):
                 if r_kw in clause:
                     extracted["reason"] = (r_kw, r_kw)
                     break
+            if "reason" not in extracted:
+                m_json_reason = re.search(
+                    r'["\']reason["\']\s*:\s*["\']([^"\'\{\}\[\]]{1,32})["\']',
+                    clause,
+                    flags=re.IGNORECASE,
+                )
+                if m_json_reason:
+                    cand_reason = m_json_reason.group(1).strip()
+                    lower_cand = cand_reason.lower()
+                    if cand_reason and not any(
+                        eng.lower() in lower_cand
+                        for eng in self.registry.all_engine_only_slot_names()
+                    ):
+                        extracted["reason"] = (cand_reason, m_json_reason.group(0))
 
         if "cancel_reason" in allowed:
             for cr_kw in ("拍错了", "重复下单", "不想买了", "买多了"):

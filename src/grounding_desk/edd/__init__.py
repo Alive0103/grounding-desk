@@ -1,5 +1,15 @@
 """Public exports for Grounding-Desk Evaluation-Driven Development (EDD) suite."""
 
+from grounding_desk.edd.consent_protocol import (
+    ConsentCapableProtocolEvaluator,
+    ConsentDecision,
+    CustomerConsentSpec,
+    PolicyBoundedCustomerResponder,
+    ProtocolBEvaluationReport,
+    ProtocolBRoundMetrics,
+    ProtocolBScenarioOutcome,
+    generate_protocol_comparison_report,
+)
 from grounding_desk.edd.evaluator import (
     EDDEvaluationReport,
     EDDEvaluator,
@@ -32,12 +42,19 @@ __all__ = [
     "ALL_105_SCENARIOS",
     "AdversarialScenario",
     "AdversarialUserSimulator",
+    "ConsentCapableProtocolEvaluator",
+    "ConsentDecision",
+    "CustomerConsentSpec",
     "EDDEvaluationReport",
     "EDDEvaluator",
     "InitialDBSetup",
     "PERSONA_PROFILES",
     "PersonaId",
     "PersonaProfile",
+    "PolicyBoundedCustomerResponder",
+    "ProtocolBEvaluationReport",
+    "ProtocolBRoundMetrics",
+    "ProtocolBScenarioOutcome",
     "RoundEvaluationMetrics",
     "ScenarioMultiTrialSummary",
     "ScenarioRunTrace",
@@ -48,6 +65,7 @@ __all__ = [
     "TurnModality",
     "build_all_105_scenarios",
     "compute_pass_power_k",
+    "generate_protocol_comparison_report",
     "get_scenario_by_id",
     "get_scenarios_by_round",
 ]
