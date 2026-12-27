@@ -1,0 +1,101 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 818" width="1320" height="818" role="img" aria-labelledby="title description">
+  <title id="title">Grounding Desk system architecture</title>
+  <desc id="description">The default compiler creates commands and patches. The frame stack verifies changes before scoped tools act. An audit checks replies against receipts. A separate Naive ReAct sandbox supports comparison. Benchmark replay and optional adapter training run independently.</desc>
+  <rect width="1320" height="818" fill="#0b1017" rx="16" />
+  <rect id="divider" x="42" y="85" width="1236" height="1" fill="#344352" stroke="none" rx="0" stroke-width="1.5" />
+  <rect id="session" x="42" y="112" width="282" height="136" fill="#141d27" stroke="#344352" rx="12" stroke-width="1.5" />
+  <rect id="compiler" x="360" y="112" width="282" height="136" fill="#141d27" stroke="#344352" rx="12" stroke-width="1.5" />
+  <rect id="stack" x="678" y="112" width="282" height="136" fill="#141d27" stroke="#344352" rx="12" stroke-width="1.5" />
+  <rect id="tools" x="996" y="112" width="282" height="136" fill="#141d27" stroke="#344352" rx="12" stroke-width="1.5" />
+  <rect id="baseline" x="42" y="299" width="282" height="136" fill="#141d27" stroke="#344352" rx="12" stroke-width="1.5" />
+  <rect id="store" x="360" y="299" width="282" height="136" fill="#141d27" stroke="#344352" rx="12" stroke-width="1.5" />
+  <rect id="human" x="678" y="299" width="282" height="136" fill="#141d27" stroke="#344352" rx="12" stroke-width="1.5" />
+  <rect id="audit" x="996" y="299" width="282" height="136" fill="#141d27" stroke="#344352" rx="12" stroke-width="1.5" />
+  <rect id="offline-line" x="42" y="551" width="1236" height="1" fill="#344352" stroke="none" rx="0" stroke-width="1.5" />
+  <rect id="suite" x="360" y="582" width="282" height="88" fill="#111922" stroke="#2e3e50" rx="10" stroke-width="1.5" />
+  <rect id="check" x="678" y="582" width="282" height="88" fill="#111922" stroke="#2e3e50" rx="10" stroke-width="1.5" />
+  <rect id="scores" x="996" y="582" width="282" height="88" fill="#111922" stroke="#2e3e50" rx="10" stroke-width="1.5" />
+  <rect id="data" x="360" y="696" width="282" height="88" fill="#111922" stroke="#2e3e50" rx="10" stroke-width="1.5" />
+  <rect id="lora" x="678" y="696" width="282" height="88" fill="#111922" stroke="#2e3e50" rx="10" stroke-width="1.5" />
+  <rect id="metrics" x="996" y="696" width="282" height="88" fill="#111922" stroke="#2e3e50" rx="10" stroke-width="1.5" />
+  <polyline points="324,180 357,180" fill="none" stroke="#57e6c3" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="none" />
+  <path d="M-10 -5.8 L0 0 L-10 5.8Z" fill="#57e6c3" transform="translate(357 180) rotate(0)" />
+  <polyline points="642,180 675,180" fill="none" stroke="#57e6c3" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="none" />
+  <path d="M-10 -5.8 L0 0 L-10 5.8Z" fill="#57e6c3" transform="translate(675 180) rotate(0)" />
+  <polyline points="960,180 993,180" fill="none" stroke="#57e6c3" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="none" />
+  <path d="M-10 -5.8 L0 0 L-10 5.8Z" fill="#57e6c3" transform="translate(993 180) rotate(0)" />
+  <polyline points="1137,248 1137,296" fill="none" stroke="#57e6c3" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="none" />
+  <path d="M-10 -5.8 L0 0 L-10 5.8Z" fill="#57e6c3" transform="translate(1137 296) rotate(90)" />
+  <polyline points="183,248 183,296" fill="none" stroke="#bfaeff" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="6 4" />
+  <path d="M-10 -5.8 L0 0 L-10 5.8Z" fill="#bfaeff" transform="translate(183 296) rotate(90)" />
+  <polyline points="819,248 819,296" fill="none" stroke="#ffd189" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="6 4" />
+  <path d="M-10 -5.8 L0 0 L-10 5.8Z" fill="#ffd189" transform="translate(819 296) rotate(90)" />
+  <polyline points="960,367 993,367" fill="none" stroke="#ffd189" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="6 4" />
+  <path d="M-10 -5.8 L0 0 L-10 5.8Z" fill="#ffd189" transform="translate(993 367) rotate(0)" />
+  <polyline points="1137,435 1137,470 501,470 501,438" fill="none" stroke="#94c9ff" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="none" />
+  <path d="M-10 -5.8 L0 0 L-10 5.8Z" fill="#94c9ff" transform="translate(501 438) rotate(-90)" />
+  <polyline points="642,626 675,626" fill="none" stroke="#bfaeff" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="none" />
+  <path d="M-10 -5.8 L0 0 L-10 5.8Z" fill="#bfaeff" transform="translate(675 626) rotate(0)" />
+  <polyline points="960,626 993,626" fill="none" stroke="#bfaeff" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="none" />
+  <path d="M-10 -5.8 L0 0 L-10 5.8Z" fill="#bfaeff" transform="translate(993 626) rotate(0)" />
+  <polyline points="642,740 675,740" fill="none" stroke="#94c9ff" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="none" />
+  <path d="M-10 -5.8 L0 0 L-10 5.8Z" fill="#94c9ff" transform="translate(675 740) rotate(0)" />
+  <polyline points="960,740 993,740" fill="none" stroke="#94c9ff" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="none" />
+  <path d="M-10 -5.8 L0 0 L-10 5.8Z" fill="#94c9ff" transform="translate(993 740) rotate(0)" />
+  <g font-family="Arial, Helvetica, sans-serif">
+    <text id="head" x="42" y="54" fill="#f2f6fa" font-size="32" font-weight="700">Grounding Desk</text>
+    <text id="hed2" x="312" y="54" fill="#c1cedb" font-size="23" font-weight="400">How a customer turn moves through the sandbox</text>
+    <text id="hed3" x="1084" y="53" fill="#57e6c3" font-size="15" font-weight="700">SYSTEM ARCHITECTURE</text>
+    <text id="session0" x="61" y="136" fill="#57e6c3" font-size="14" font-weight="700">01    INPUT</text>
+    <text id="session1" x="61" y="170" fill="#f2f6fa" font-size="23" font-weight="700">Customer message</text>
+    <text id="session2" x="61" y="202" fill="#c1cedb" font-size="17" font-weight="400">CLI or Vue workbench</text>
+    <text id="session3" x="61" y="227" fill="#c1cedb" font-size="17" font-weight="400">FastAPI streams turn events</text>
+    <text id="compiler0" x="379" y="136" fill="#57e6c3" font-size="14" font-weight="700">02    UNDERSTAND</text>
+    <text id="compiler1" x="379" y="170" fill="#f2f6fa" font-size="23" font-weight="700">Command compiler</text>
+    <text id="compiler2" x="379" y="202" fill="#c1cedb" font-size="17" font-weight="400">Hybrid rules by default</text>
+    <text id="compiler3" x="379" y="227" fill="#c1cedb" font-size="17" font-weight="400">Commands and slot patches</text>
+    <text id="stack0" x="697" y="136" fill="#57e6c3" font-size="14" font-weight="700">03    DECIDE</text>
+    <text id="stack1" x="697" y="170" fill="#f2f6fa" font-size="23" font-weight="700">Frame stack</text>
+    <text id="stack2" x="697" y="202" fill="#c1cedb" font-size="17" font-weight="400">Select one of seven flows</text>
+    <text id="stack3" x="697" y="227" fill="#c1cedb" font-size="17" font-weight="400">Check slots and confirm writes</text>
+    <text id="tools0" x="1015" y="136" fill="#57e6c3" font-size="14" font-weight="700">04    ACT</text>
+    <text id="tools1" x="1015" y="170" fill="#f2f6fa" font-size="23" font-weight="700">Scoped tools</text>
+    <text id="tools2" x="1015" y="202" fill="#c1cedb" font-size="17" font-weight="400">Read and update user orders</text>
+    <text id="tools3" x="1015" y="227" fill="#c1cedb" font-size="17" font-weight="400">Emit receipts and events</text>
+    <text id="baseline0" x="61" y="323" fill="#bfaeff" font-size="14" font-weight="700">PAIRED COMPARISON</text>
+    <text id="baseline1" x="61" y="357" fill="#f2f6fa" font-size="23" font-weight="700">Naive ReAct</text>
+    <text id="baseline2" x="61" y="389" fill="#c1cedb" font-size="17" font-weight="400">Same text, separate sandbox</text>
+    <text id="baseline3" x="61" y="414" fill="#c1cedb" font-size="17" font-weight="400">Simulated failure modes</text>
+    <text id="store0" x="379" y="323" fill="#94c9ff" font-size="14" font-weight="700">API SESSION STATE</text>
+    <text id="store1" x="379" y="357" fill="#f2f6fa" font-size="23" font-weight="700">SQLite CAS</text>
+    <text id="store2" x="379" y="389" fill="#c1cedb" font-size="17" font-weight="400">Check version, epoch, owner</text>
+    <text id="store3" x="379" y="414" fill="#c1cedb" font-size="17" font-weight="400">In-memory session events</text>
+    <text id="human0" x="697" y="323" fill="#ffd189" font-size="14" font-weight="700">ON ESCALATION</text>
+    <text id="human1" x="697" y="357" fill="#f2f6fa" font-size="23" font-weight="700">Human handoff</text>
+    <text id="human2" x="697" y="389" fill="#c1cedb" font-size="17" font-weight="400">Pass details via WhisperCard</text>
+    <text id="human3" x="697" y="414" fill="#c1cedb" font-size="17" font-weight="400">Resume after wrap-up</text>
+    <text id="audit0" x="1015" y="323" fill="#57e6c3" font-size="14" font-weight="700">05    REPLY</text>
+    <text id="audit1" x="1015" y="357" fill="#f2f6fa" font-size="23" font-weight="700">Grounding audit</text>
+    <text id="audit2" x="1015" y="389" fill="#c1cedb" font-size="17" font-weight="400">Check IDs against receipts</text>
+    <text id="audit3" x="1015" y="414" fill="#c1cedb" font-size="17" font-weight="400">Return text and actions</text>
+    <text id="flow-tag" x="42" y="519" fill="#57e6c3" font-size="15" font-weight="700">SEVEN FLOWS</text>
+    <text id="flow-list" x="217" y="519" fill="#c1cedb" font-size="18" font-weight="400">Returns    /    Exchanges    /    Address changes    /    Price protection    /    Cancellations    /    Logistics    /    Refund status</text>
+    <text id="eval-tag" x="42" y="616" fill="#bfaeff" font-size="23" font-weight="700">Benchmark replay</text>
+    <text id="eval-info" x="42" y="645" fill="#c1cedb" font-size="17" font-weight="400">Runs both agents separately</text>
+    <text id="suitea" x="379" y="614" fill="#f2f6fa" font-size="20" font-weight="700">105 scenarios</text>
+    <text id="suiteb" x="379" y="643" fill="#c1cedb" font-size="17" font-weight="400">Five rounds of scripted turns</text>
+    <text id="checka" x="697" y="614" fill="#f2f6fa" font-size="20" font-weight="700">Trace and state checks</text>
+    <text id="checkb" x="697" y="643" fill="#c1cedb" font-size="17" font-weight="400">Orders, receipts, handoffs</text>
+    <text id="scoresa" x="1015" y="614" fill="#f2f6fa" font-size="20" font-weight="700">Reliability</text>
+    <text id="scoresb" x="1015" y="643" fill="#c1cedb" font-size="17" font-weight="400">Compare pass¹, pass⁴, pass⁸</text>
+    <text id="train-tag" x="42" y="730" fill="#94c9ff" font-size="23" font-weight="700">Offline training</text>
+    <text id="train-info" x="42" y="759" fill="#c1cedb" font-size="17" font-weight="400">Optional Colab experiment</text>
+    <text id="dataa" x="379" y="728" fill="#f2f6fa" font-size="20" font-weight="700">Synthetic commands</text>
+    <text id="datab" x="379" y="757" fill="#c1cedb" font-size="17" font-weight="400">1,200 train  ·  120 held out</text>
+    <text id="loraa" x="697" y="728" fill="#f2f6fa" font-size="20" font-weight="700">Qwen2.5-3B + LoRA</text>
+    <text id="lorab" x="697" y="757" fill="#c1cedb" font-size="17" font-weight="400">Learn the compiler output</text>
+    <text id="metricsa" x="1015" y="728" fill="#f2f6fa" font-size="20" font-weight="700">Base vs. adapter</text>
+    <text id="metricsb" x="1015" y="757" fill="#c1cedb" font-size="17" font-weight="400">AST match and latency</text>
+  </g>
+</svg>
