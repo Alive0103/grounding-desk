@@ -139,3 +139,29 @@ def test_cli_benchmark_writes_packaged_bundle(
     assert summary["grounded"]["ungrounded_entity_hallucination_count"] == 0
     assert (out_dir / "grounded.json").exists()
     assert (out_dir / "baseline.json").exists()
+
+
+def test_cli_model_check_clean_and_mutated(
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    clean_out = tmp_path / "mc_clean.json"
+    main(["model-check", "--horizon", "3", "--json", "--output", str(clean_out)])
+    clean = json.loads(capsys.readouterr().out)
+    assert clean["passed"] is True
+    assert clean["reachable_states_explored"] >= 1000
+    assert clean_out.exists()
+
+    main([
+        "model-check",
+        "--horizon",
+        "2",
+        "--mutate",
+        "MARK_SESSION_COMMITTED_ON_CAS_CONFLICT",
+        "--json",
+    ])
+    mut = json.loads(capsys.readouterr().out)
+    assert mut["passed"] is False
+    assert mut["violated_invariant"] == "INV_3_NO_ORPHAN_SESSION_COMMIT"
+    assert len(mut["counterexample_trace"]) == 4
+

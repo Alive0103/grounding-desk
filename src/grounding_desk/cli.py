@@ -31,6 +31,10 @@ from .runtime import GroundingDesk, HUMAN
 from .sandbox.domain_db import SandboxCommerceDB
 from .sandbox.naive_react_agent import NaiveReActBaselineAgent
 from .storage.crash_reconciler import run_chaos_crash_recovery_benchmark
+from .storage.formal_model_checker import (
+    ProtocolBugMutation,
+    run_exhaustive_protocol_model_check,
+)
 
 REPORTS = Path(__file__).parent / "reports"
 
@@ -320,6 +324,44 @@ def compact_dsl_cmd(args: argparse.Namespace) -> None:
     console.print(table)
 
 
+def model_check_cmd(args: argparse.Namespace) -> None:
+    mutation = ProtocolBugMutation(args.mutate) if args.mutate else None
+    report = run_exhaustive_protocol_model_check(
+        max_quote_revisions=args.horizon,
+        max_epoch_advances=args.horizon,
+        max_crashes=args.horizon,
+        bug_mutation=mutation,
+    )
+    payload = report.model_dump(mode="json")
+    _write_optional_json(args.output, payload)
+    if args.json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return
+    console = Console()
+    verdict_str = "PASSED (0 counterexamples)" if report.passed else f"VIOLATED ({report.violated_invariant})"
+    table = Table(
+        title=(
+            f"Exhaustive BFS Protocol Model Check ({args.horizon}×{args.horizon}×{args.horizon}) · {verdict_str}"
+        )
+    )
+    table.add_column("Metric")
+    table.add_column("Value", justify="right")
+    table.add_row("Bug Mutation", report.bug_mutation or "NONE (Hardened Protocol)")
+    table.add_row("Reachable States Explored", str(report.reachable_states_explored))
+    table.add_row("Transitions Explored", str(report.transitions_explored))
+    table.add_row("Liveness Obligations Verified", str(report.liveness_obligations_verified))
+    table.add_row("Elapsed (ms)", f"{report.elapsed_ms:.2f}")
+    console.print(table)
+    if report.counterexample_trace:
+        trace_tbl = Table(title=f"Minimal Counterexample Trace · {report.violation_detail}")
+        trace_tbl.add_column("#", justify="right", style="cyan")
+        trace_tbl.add_column("Action", style="yellow")
+        trace_tbl.add_column("Resulting State")
+        for step in report.counterexample_trace:
+            trace_tbl.add_row(str(step.step_index), step.action, step.resulting_state_summary)
+        console.print(trace_tbl)
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="gdesk",
@@ -376,6 +418,19 @@ def build_parser() -> argparse.ArgumentParser:
     dsl.add_argument("--json", action="store_true")
     dsl.add_argument("--output", type=Path)
 
+    mc = sub.add_parser(
+        "model-check",
+        help="run exhaustive BFS finite-state model checking across 3-Fence CAS + 2PC + WAL + WrapUp",
+    )
+    mc.add_argument("--horizon", type=int, default=4, help="bound for quote revisions, barge-ins & crashes")
+    mc.add_argument(
+        "--mutate",
+        choices=[m.value for m in ProtocolBugMutation],
+        help="inject a protocol defect to synthesize its minimal counterexample trace",
+    )
+    mc.add_argument("--json", action="store_true")
+    mc.add_argument("--output", type=Path)
+
     server = sub.add_parser("serve", help="serve the local FastAPI + built Vue 3 workbench")
     server.add_argument("--port", type=int, default=8765)
     return p
@@ -399,6 +454,8 @@ def main(argv: list[str] | None = None) -> None:
         crash_test(args)
     elif args.command == "compact-dsl":
         compact_dsl_cmd(args)
+    elif args.command == "model-check":
+        model_check_cmd(args)
     else:
         chat(args)
 

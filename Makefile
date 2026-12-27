@@ -1,4 +1,4 @@
-.PHONY: help install test journeys benchmark protocol-b chain-audit crash-test compact-dsl build-web serve dev
+.PHONY: help install test journeys benchmark protocol-b chain-audit crash-test compact-dsl model-check build-web serve dev
 
 help:
 	@echo "Grounding Desk — Developer Workflows"
@@ -10,6 +10,7 @@ help:
 	@echo "  make chain-audit  Run 6-stage end-to-end chain attribution (105 EDD + 16 TX)"
 	@echo "  make crash-test   Run 100-trial 4-cut-point durable WAL crash recovery benchmark"
 	@echo "  make compact-dsl  Run 1,320-pair lossless Compact Command DSL compression benchmark"
+	@echo "  make model-check  Run exhaustive BFS state-space model checker (2,604 states / 5 invariants)"
 	@echo "  make build-web    Build production Vue 3 + TypeScript workbench into web/dist"
 	@echo "  make serve        Serve FastAPI + static Vue 3 workbench on http://127.0.0.1:8765"
 	@echo "  make dev          Launch dual-process dev environment (FastAPI + Vite HMR)"
@@ -38,6 +39,9 @@ crash-test:
 
 compact-dsl:
 	uv run --frozen gdesk compact-dsl
+
+model-check:
+	uv run --frozen gdesk model-check --horizon 4
 
 build-web:
 	cd web && npm run build
