@@ -60,6 +60,12 @@ In the original 105 scripts ([Protocol A](docs/en/evaluation.md)), the rule runt
 
 The [16 transaction dialogues](docs/reports/transactions.md) exercise complete 2PC transactions, changed terms, weak affirmation vs. explicit consent, cancellation, and handoff. For the Colab T4 Qwen experiment, see [the training report](docs/reports/qwen.md) and [reproduction guide](docs/en/training.md). The workbench never loads model weights automatically.
 
+### Matched Qwen replays
+
+[LoRA v2 on the same T4](docs/reports/round2.md) raised strict passes from **23 to 45 of 105** on the fixed scripts and from **7 to 15 of 16** on the transaction scripts. The fixed scripts produced no writes and six v2 cases still selected a wrong order. The original held-out command score fell from 105 to 102 of 120. The rule compiler stays active by default. In **Training → Original cases**, select **Regressed** to inspect the two cases that v2 lost.
+
+![Held-out commands and business results by model](docs/reports/paired.svg)
+
 ## Project map
 
 - [Session runtime](src/grounding_desk/runtime.py), [scoped actions](src/grounding_desk/actions.py), [Compact-DSL codec](src/grounding_desk/compiler/compact_dsl.py), and [4-cut-point WAL reconciler](src/grounding_desk/storage/crash_reconciler.py)

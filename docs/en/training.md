@@ -2,6 +2,10 @@
 
 [中文](../../colab/README.md) · [Saved experiment](../reports/qwen.md) · [Scoring the business replays](../../colab/MODEL_EDD.md)
 
+## Matched second run
+
+[Read the paired results](../reports/round2.md) or [repeat the two-adapter comparison](../../colab/ROUND2.md). The 200-step continuation uses 2,800 new decisions and 400 replay examples. The full original set lost three exact matches while the multi-turn set gained 147. Open Training → Original cases in the workbench to inspect the two strict regressions. The 16 transaction scripts are a separate cohort.
+
 The model predicts structured dialogue commands. The sandbox still owns user identity, fee calculation, confirmation, tool execution and evidence checks. The adapter is optional. No customer data or model key is required.
 
 ## Reproduce the T4 recipe

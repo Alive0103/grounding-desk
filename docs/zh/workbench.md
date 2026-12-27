@@ -47,6 +47,8 @@ uv run --frozen gdesk chat '请查订单 ORD-772B 的价保' '确认提交'
 | 实时故障注入 | 在对话工具栏点击 **故障注入**，为指定工具配置 `EMPTY_RESULT`（空返回）、`HTTP_504`（网关超时）或 `HTTP_200_BIZ_ERR`（HTTP 200 假成功业务报错）。观察 `GroundingDesk` 诚实降级或连续故障升级 `E01_SOT_TOOL_FAILURE`，而模拟基线易凭空编造退款单号。 |
 | 评测、链路容灾与训练 | 在顶部导航切换 **基准评测**（`pass¹/pass⁴/pass⁸`）、**链路与容灾**（六阶段全链路归因、Protocol A/B 对照、四切点 WAL 崩溃对账与 `7.00×` Compact-DSL 压缩）以及 **模型训练**（设备、损失曲线与 16 段逐轮追踪）。 |
 
+**模型训练**默认打开 v2。选择“原始场景”查看 105 例，按改对、退步或跨单风险筛选。在“交易回放”中选 TX01，展开未通过原因，再对照末轮两张回执。另有整组留出集、短句和失效旧例对照。[查看第二轮报告](../reports/round2.md)。
+
 ## HTTP 和事件流
 
 运行 [API 文档](http://127.0.0.1:8765/docs) 中的请求，或在终端用 curl 和 Python 3 创建会话、流式查询并查看历史。
@@ -66,6 +68,6 @@ curl -fsS "$api/sessions/$sid/history"
 - `POST /api/sessions/{sid}/fork` 接受 `{"turn_index": k}`（从 `0` 开始的快照序号），返回从第 $k$ 轮快照深度克隆的新 `session_id`（含独立订单副本、重绑定回执与绑定新 `sid` 的按钮令牌；跨分叉混用旧按钮令牌将触发 HTTP 409 拒止）。
 - `POST /api/sessions/{sid}/faults` 接受 `{"rules": {"query_refund_clearing_progress": "EMPTY_RESULT"}}`（可选 `NONE`、`EMPTY_RESULT`、`HTTP_504`、`HTTP_200_BIZ_ERR`），用于动态注入工具故障。
 - 未知会话返回 HTTP 404。过期按钮、跨会话按钮重放或版本/轮次冲突返回 HTTP 409，流已建立时检查 `event: error` 的 `detail`。先查询历史再决定下一步。
-- `GET /api/benchmark`、`GET /api/training`、`GET /api/chain-audit`、`GET /api/crash-recovery`、`GET /api/protocol-comparison` 与 `GET /api/compact-dsl` 读取包内报告。若已执行 `cd web && npm run build`，`gdesk serve` 会直接在 `http://127.0.0.1:8765` 托管前端静态工作台。
+- `GET /api/benchmark`、`GET /api/training`、`GET /api/chain-attribution`、`GET /api/crash-recovery`、`GET /api/protocol-comparison` 与 `GET /api/compact-dsl` 读取包内报告。若已执行 `cd web && npm run build`，`gdesk serve` 会直接在 `http://127.0.0.1:8765` 托管前端静态工作台。
 
 服务使用单进程内存会话。刷新页面会打开新示例，重启 API 会清空会话。工作台模拟分包和打断，事件流只传阶段与结果，无法据此测量真实网络打断延迟。

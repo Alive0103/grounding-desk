@@ -1,5 +1,7 @@
 # Qwen 命令编译实验 · Qwen command compilation
 
+[第二轮同卡三方对比 · Matched three-model evaluation](round2.md)
+
 [训练配置](../../colab/README.md) · [English reproduction guide](../en/training.md) · [工作台数据](../../src/grounding_desk/reports/training.json) · [业务评测口径](../../colab/MODEL_EDD.md)
 
 ## 第一次训练 · Initial run

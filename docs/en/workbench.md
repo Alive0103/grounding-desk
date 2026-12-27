@@ -47,6 +47,8 @@ uv run --frozen gdesk chat '请查订单 ORD-772B 的价保' '确认提交'
 | Inject tool chaos faults | Click **Fault injection** in the arena toolbar and arm `EMPTY_RESULT`, `HTTP_504`, or `HTTP_200_BIZ_ERR` against tools such as `query_refund_clearing_progress` or `query_logistics_trajectory`. Observe `GroundingDesk` degrade honestly (or escalate `E01_SOT_TOOL_FAILURE` after repeated SoT outages) while `NaiveReAct` risks fabricating receipt IDs. |
 | Read benchmarks & resilience | Switch between **Benchmarks** (`pass¹`, `pass⁴`, `pass⁸`), **Chain & Resilience** (6-stage chain attribution, Protocol A vs. Protocol B, 4-cut-point WAL crash recovery, and `7.00×` Compact-DSL compression), and **Model Training** (recorded GPU, steps, loss, and 16-journey paired traces). |
 
+**Training** opens on v2. Select **Original cases** to filter 105 scripts by fixes, regressions and cross-order flags. In **Transaction replays**, compare the rejection in TX01 with its two final receipts. The other tabs cover both held-out sets, short replies and obsolete examples. [Read the matched report](../reports/round2.md).
+
 ## HTTP and server-sent events
 
 Use the [API explorer](http://127.0.0.1:8765/docs) or run the following with curl and Python 3 to create a session, stream a turn and inspect its history.
@@ -66,6 +68,6 @@ curl -fsS "$api/sessions/$sid/history"
 - `POST /api/sessions/{sid}/fork` accepts `{"turn_index": k}` (`0`-based snapshot index) and returns a newly minted `session_id` cloned from snapshot $k$ with isolated `SandboxCommerceDB` copies, rebound receipts, and session-scoped button capability tokens (`sid` validation rejects cross-session button replay with HTTP 409).
 - `POST /api/sessions/{sid}/faults` accepts `{"rules": {"query_refund_clearing_progress": "EMPTY_RESULT"}}` (`NONE`, `EMPTY_RESULT`, `HTTP_504`, `HTTP_200_BIZ_ERR`) to toggle deterministic tool faults on the active sandbox.
 - Unknown sessions return HTTP 404. Stale actions, cross-fork button tokens, or conflicting epoch/CAS requests return HTTP 409. For an open stream, inspect `detail` on `event: error`. Check history before proceeding.
-- `GET /api/benchmark`, `GET /api/training`, `GET /api/chain-audit`, `GET /api/crash-recovery`, `GET /api/protocol-comparison`, and `GET /api/compact-dsl` read packaged JSON reports. When `web/dist` has been built (`cd web && npm run build`), `gdesk serve` also serves the static workbench SPA directly at `http://127.0.0.1:8765`.
+- `GET /api/benchmark`, `GET /api/training`, `GET /api/chain-attribution`, `GET /api/crash-recovery`, `GET /api/protocol-comparison`, and `GET /api/compact-dsl` read packaged JSON reports. When `web/dist` has been built (`cd web && npm run build`), `gdesk serve` also serves the static workbench SPA directly at `http://127.0.0.1:8765`.
 
 The server keeps sessions in memory in a single process. Reloading the page opens a new demo. Restarting the API clears sessions. Burst and interruption controls simulate message delivery. The stream reports stages and complete results, so its timing cannot measure live network interruption latency.

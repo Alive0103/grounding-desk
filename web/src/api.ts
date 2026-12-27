@@ -187,6 +187,7 @@ interface ContextDecision {
 }
 
 interface JourneyTrial {
+  cross_order: boolean
   strict_pass: boolean
   db_consistent: boolean
   failures: string[]
@@ -199,11 +200,12 @@ interface JourneyTrial {
 export interface Journey extends Record<'base' | 'v1' | 'v2', JourneyTrial> {
   id: string
   title: string
-  expected: string[]
+  expected: string[] | null
   turns: string[]
 }
 
 export interface Study {
+  cases?: Journey[]
   journeys?: Journey[]
   splits: Array<{
     name: 'multi-turn' | 'original'

@@ -5,12 +5,22 @@ import CasePicker from './CasePicker.vue'
 import type { Journey } from './api'
 import { t } from './locale'
 
-const props = defineProps<{ journeys: Journey[] }>()
+const props = defineProps<{ journeys: Journey[]; original?: boolean }>()
 const models = ['base', 'v1', 'v2'] as const
 const label = (id: string) => id === 'base' ? 'Base' : id
 const model = ref<typeof models[number]>('v2')
 const index = ref(0)
-const journey = computed(() => props.journeys[index.value])
+const filter = ref(0)
+const groups = computed(() => [
+  { label: t('全部', 'All'), rows: props.journeys },
+  { label: t('改对', 'Fixed'), rows: props.journeys.filter(r => !r.v1.strict_pass && r.v2.strict_pass) },
+  { label: t('退步', 'Regressed'), rows: props.journeys.filter(r => r.v1.strict_pass && !r.v2.strict_pass) },
+  { label: t('两版均未通过', 'Both failed'), rows: props.journeys.filter(r => !r.v1.strict_pass && !r.v2.strict_pass) },
+  { label: t('v2 跨单风险', 'v2 cross-order flags'), rows: props.journeys.filter(r => r.v2.cross_order) },
+])
+const rows = computed(() => groups.value[filter.value].rows)
+const journey = computed(() => rows.value[index.value])
+const writes = computed(() => props.journeys.reduce((n, r) => n + r.v2.writes.length, 0))
 const results = computed(() => models.map(id => {
   const trial = journey.value[id]
   const rejections = trial.calls.filter(c => c.rejection).map(c => t(
@@ -39,21 +49,30 @@ const rejected = computed<Record<string, string>>(() => ({
 <template>
   <section class="panel report replay">
     <div class="tools">
-      <h2>{{ t('多轮交易回放', 'Multi-turn transaction replays') }}</h2>
-      <CasePicker v-model="index" :label="t('选择交易场景', 'Select a transaction')"
-        :options="journeys.map(row => row.id + ' · ' + row.title)" />
+      <h2>{{ original ? t('原始业务场景', 'Original business cases') : t('多轮交易回放', 'Multi-turn transaction replays') }}</h2>
+      <CasePicker v-model="index" :label="original ? t('选择业务场景', 'Select a case') : t('选择交易场景', 'Select a transaction')"
+        :options="rows.map(row => row.id + ' · ' + row.title)" />
     </div>
-    <p>{{ t('合成对话在独立沙盒中运行，结果不计入原 105 题。严格通过要求业务检查与写入核验均通过，且全程没有模型输出被拒。',
-      'Synthetic dialogues run in isolated sandboxes, separate from the original 105 cases. A strict pass requires all business and write checks to pass with no rejected model output.') }}</p>
+    <p>{{ original
+      ? t('三方按原始话术各跑一次。严格通过要求业务断言成立且没有输出被拒。跨单标记包含选错订单，需结合实际写入和回执核对。',
+          'Each model replays the fixed script once. Strict passes require all checks and no rejected generation. Cross-order flags include wrong selections. Check writes and receipts separately.')
+      : t('独立交易脚本另行计分。严格通过要求业务检查与写入核验均通过，且全程没有模型输出被拒。',
+          'These transaction scripts are scored separately. A strict pass requires all business and write checks to pass with no rejected model output.') }}</p>
     <div class="tools totals">
       <small>{{ t('全组严格通过', 'Strict passes across cases') }}</small>
       <span v-for="{ id, passed } in results" :key="id">{{ label(id) }} <strong>{{ passed }} / {{ journeys.length }}</strong></span>
+      <span>{{ t('v2 沙盒写入', 'v2 sandbox writes') }} <strong>{{ writes }}</strong></span>
     </div>
-
+    <div class="tools filters" role="group" :aria-label="t('按 v1 和 v2 的结果筛选', 'Filter by v1 and v2 outcomes')">
+      <button v-for="(g, n) in groups" :key="n" :aria-pressed="filter === n" :disabled="!g.rows.length"
+        @click="filter = n; index = 0">{{ g.label }} · {{ g.rows.length }}</button>
+    </div>
     <div class="tools goal" aria-live="polite">
       <strong>{{ journey.id }} · {{ journey.title }}</strong>
-      <small>{{ t('预期写入', 'Expected writes') }}</small>
-      <code class="mono">{{ journey.expected.join(' → ') || t('无写入', 'None') }}</code>
+      <template v-if="journey.expected">
+        <small>{{ t('预期写入', 'Expected writes') }}</small>
+        <code class="mono">{{ journey.expected.join(' → ') || t('无写入', 'None') }}</code>
+      </template>
     </div>
     <div class="results" :key="journey.id">
       <article v-for="{ id, trial, reasons } in results" :key="id">
@@ -69,6 +88,7 @@ const rejected = computed<Record<string, string>>(() => ({
         <div v-for="(write, n) in trial.writes" :key="n" class="tools mono write">
           <span>{{ write.tool }}</span><span>{{ write.receipt }}</span>
         </div>
+        <small class="fail" v-if="trial.cross_order">{{ t('触发跨单检查', 'Cross-order flag') }}</small>
         <details v-if="reasons.length" class="issues">
           <summary><ChevronRight class="caret" />{{ t('未通过原因', 'Reasons for failure') }} · {{ reasons.length }}</summary>
           <div v-for="(reason, n) in reasons" :key="n">{{ reason }}</div>
@@ -113,6 +133,8 @@ const rejected = computed<Record<string, string>>(() => ({
 .replay { grid-column: 1 / -1; overflow-wrap: anywhere }
 .totals { gap: 6px 20px; padding-bottom: 14px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--text) }
 .totals strong { margin-left: 4px; color: var(--fg); font-variant-numeric: tabular-nums }
+.filters { margin-top: 14px; gap: 6px }
+.filters button { font-size: 12px }
 .goal { margin: 16px 0 12px }
 .goal strong { margin-right: 12px }
 .goal code { color: var(--purple) }
@@ -129,7 +151,7 @@ summary { flex-wrap: wrap; font-size: 12px }
 .turn { display: grid; grid-template-columns: 30px 24% 1fr 18%; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line) }
 .turn small, .turn code { display: block; margin-bottom: 4px }
 .number { color: var(--purple); margin-top: 1px }
-.reply { color: var(--text) }
+.reply { color: var(--text); min-width: 0 }
 .reply > div { white-space: pre-line }
 .reply > div + small { margin-top: 6px }
 @media (max-width: 820px) {

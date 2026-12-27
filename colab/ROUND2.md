@@ -6,27 +6,35 @@ Use the same base revision as the first run. The second adapter starts from the 
 
 ## 从项目根目录运行 · Run from the project root
 
-准备一个包含第一轮 `adapter/` 和 `metrics.json` 的目录，并把变量 `first` 指向该目录。每一步在前一进程退出后再运行。下面是小显存设备的示例。更改显存预算和批量时，记录相应参数。
+准备一个包含第一轮 `adapter/`、`metrics.json`、`loss.jsonl`、`model-edd/summary.json`、`base.jsonl`、`lora.jsonl` 的目录，并把变量 `first` 指向该目录。每一步在前一进程退出后再运行。下面是小显存设备的示例。本次 T4 的评测批量上限为 24，预填充预算为 30,500 token。复核原始数字时使用归档中的冻结代码和数据。使用其他运行时重新生成时请单独记录版本。
 
 ```sh
 python -m pip install -r colab/requirements.txt rich jsonschema aiosqlite matplotlib
 export PYTHONPATH=src:examples USE_TF=0
 first=colab/outputs/run-01
 second=colab/outputs/run-02
-data=colab/outputs/v2-data
+data=v2-data  # supplied in the experiment archive
 revision=aa8e72537993ba99e69dfaafa59ed015b17504d1
-python colab/v2_data.py --out "$data" --count 3200
+# Only in a fresh project checkout without the archived data, run both lines below.
+# data=colab/outputs/v2-data
+# python colab/v2_data.py --out "$data" --count 3200
 python -u colab/train.py --train-data "$data" --init-adapter "$first/adapter" \
   --revision "$revision" --out "$second" --batch 4 --steps 200 --lr 0.00008 \
   --seed 271828 --checkpointing --save-every 50 --eval-count 20
-python -u colab/model_edd.py "$second" --previous "$first" --seconds 5400
-python -u colab/model_edd.py "$second" --previous "$first" --journeys --seconds 1500
-python -u colab/context_study.py "$first" --seconds 900 --out "$second/context-v1"
-python -u colab/context_study.py "$second" --seconds 900 --out "$second/context-v2"
-python -u colab/compare.py "$first" "$second" "$data"
+python -u colab/model_edd.py "$second" --previous "$first" --seconds 5400 --batch 24 --prefill-tokens 30500
+python -u colab/model_edd.py "$second" --previous "$first" --journeys --seconds 1500 --batch 24 --prefill-tokens 30500
+python -u colab/context_study.py "$first" --seconds 900 --out "$second/context-v1" --batch 24 --prefill-tokens 30500
+python -u colab/context_study.py "$second" --seconds 900 --out "$second/context-v2" --batch 24 --prefill-tokens 30500
+python -u colab/compare.py "$first" "$second" "$data" --batch 24 --prefill-tokens 30500
+mkdir -p docs/reports src/grounding_desk/reports
 python colab/report.py "$second"
+python colab/paired_chart.py "$second"
 python colab/snapshot.py "$first" "$second"
 ```
+
+参数 `--seed 271828` 控制继续训练，第二轮训练与多轮留出数据的种子同样为 271828，见 `v2-data/manifest.json`。归档 `metrics.json` 的 `data.seed` 沿用原始留出文件的种子 314159。回放和批量比较使用 42。执行 `snapshot.py` 会替换本地工作台报告，请在复现实验副本中运行。
+
+The archived training data and continuation use seed 271828. The original held-out manifest supplies `data.seed` (314159) in the combined metrics file. The batched comparison uses seed 42. Use a separate checkout when regenerating the workbench snapshot.
 
 ## 结果对照 · Interpretation
 

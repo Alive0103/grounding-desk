@@ -6,9 +6,10 @@ import type { Study, Training, TrainingReport } from './api'
 import { t } from './locale'
 
 const props = defineProps<{ report: TrainingReport }>()
-const selected = ref('v1')
+const selected = ref(props.report.experiments?.at(-1)?.id ?? 'v1')
 const view = ref<'detail' | keyof Study>('detail')
 const sections = computed(() => ([
+  ['cases', t('原始场景', 'Original cases')],
   ['journeys', t('交易回放', 'Transaction replays')],
   ['splits', t('整组留出集', 'Full held-out sets')],
   ['short', t('短句判定', 'Short replies')],

@@ -31,7 +31,8 @@ const intents = computed<Record<string, string>>(() => ({
 </script>
 
 <template>
-  <JourneyReplay v-if="view === 'journeys' && study.journeys" :journeys="study.journeys" />
+  <JourneyReplay v-if="view === 'cases' && study.cases" key="cases" :journeys="study.cases" original />
+  <JourneyReplay v-else-if="view === 'journeys' && study.journeys" key="journeys" :journeys="study.journeys" />
   <section v-else-if="view === 'splits'" class="study panel report">
     <h2>{{ t('整组留出集 · 指令完全匹配', 'Full held-out sets · Exact AST match') }}</h2>
     <p>{{ t('基座与两代适配器分别批量处理相同的输入。每题的动作和槽位补丁全部匹配才计入。训练详情中逐条生成的样本另行统计。',

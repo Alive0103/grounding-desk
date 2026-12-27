@@ -60,6 +60,12 @@ uv run --frozen gdesk compact-dsl
 
 另有 [16 段完整交易对话](docs/reports/transactions.md)覆盖二次确认提交、报价变化重算、弱应答与显式授权分离、撤回和人工交接，结果单列。Colab T4 Qwen 微调与对比实验请看[训练与模型业务评测](docs/reports/qwen.md)和[复现说明](colab/README.md)。工作台不会自动切换到微调模型。
 
+### 第二轮模型结果
+
+[在同一张 T4 上对比三个模型](docs/reports/round2.md)，v2 在 105 个原始场景中从 **23 例提升到 45 例**，16 段独立交易从 **7 段提升到 15 段**。原始场景中三方均无写入，v2 仍有 6 例订单选择错误，原始留出集的完整指令匹配也从 105/120 回落到 102/120。默认保留规则编译器。可在 **模型训练 → 原始场景 → 退步** 查看两例退步的逐轮记录。
+
+![三个模型的指令匹配与业务结果](docs/reports/paired.svg)
+
 ## 从源码继续
 
 - [会话主流程](src/grounding_desk/runtime.py)、[业务动作](src/grounding_desk/actions.py)、[紧凑指令编解码器](src/grounding_desk/compiler/compact_dsl.py)与[四切点 WAL 崩溃对账器](src/grounding_desk/storage/crash_reconciler.py)
