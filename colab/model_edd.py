@@ -15,7 +15,7 @@ from pydantic import ValidationError
 from transformers import AutoModelForCausalLM, AutoTokenizer, set_seed
 
 from grounding_desk.actions import Action
-from grounding_desk.compiler import VLLMHttpDUCompiler, validate_compiled_commands_and_acl
+from grounding_desk.compiler import BUTTON_PREFIX, VLLMHttpDUCompiler, validate_compiled_commands_and_acl
 from grounding_desk.contracts import DUCompilationResult
 from grounding_desk.edd import EDDEvaluator
 from grounding_desk.runtime import GroundingDesk
@@ -67,6 +67,8 @@ class BatchCompiler(VLLMHttpDUCompiler):
         self.calls = []
 
     def compile(self, utterance, env, candidate_flows=None):
+        if utterance.startswith(BUTTON_PREFIX):
+            return self.fallback.compile(utterance, env)
         # Map random frame IDs to stable names in prompts. Restore live IDs before reduction.
         view = env.model_copy(deep=True)
         aliases = {}
@@ -122,9 +124,22 @@ class ModelDesk(GroundingDesk):
 
 
 class Replays:
-    def __init__(self, name):
+    def __init__(self, name, journeys=False):
         self.name = name
-        self.evaluator = EDDEvaluator()
+        self.desk = ModelDesk
+        self.expected = {}
+        if journeys:
+            from transactions import JOURNEYS, Replay, audit_writes
+
+            class JourneyDesk(Replay, ModelDesk):
+                """Inject only the external price and clock events of the transaction suite."""
+
+            self.desk = JourneyDesk
+            self.expected = {s.scenario_id: params for s, params in JOURNEYS}
+            self.audit_writes = audit_writes
+            self.evaluator = EDDEvaluator(scenarios=[s for s, _ in JOURNEYS])
+        else:
+            self.evaluator = EDDEvaluator()
         self.template = SandboxCommerceDB.create_seeded()
         # Start longer dialogues first to keep the final GPU batches full.
         ordered = sorted(self.evaluator.scenarios, key=lambda s: -len(s.turns))
@@ -136,7 +151,7 @@ class Replays:
         prompts = {}
         for sid, scenario in list(self.pending.items()):
             compiler = BatchCompiler(self.cache, self.name)
-            factory = partial(ModelDesk, compiler=compiler)
+            factory = partial(self.desk, compiler=compiler)
             try:
                 trace = self.evaluator.simulator.drive_scenario(scenario, factory, base_db=self.template)
             except NeedGeneration as request:
@@ -145,10 +160,17 @@ class Replays:
                     break
                 continue
             verdict = self.evaluator.audit_single_trial(scenario, trace)
+            if sid in self.expected:
+                issues = self.audit_writes(trace, self.expected[sid])
+                verdict.failure_reasons.extend(issues)
+                verdict.passed &= not issues
             clean = all("rejection" not in c for c in compiler.calls)
             self.completed[sid] = dict(
                 **verdict.model_dump(mode="json"), strict_pass=verdict.passed and clean,
-                rejected=not clean, calls=compiler.calls, replies=[t.reply_text for t in trace.turns],
+                rejected=not clean, calls=compiler.calls,
+                writes=[w.model_dump(mode="json") for w in trace.terminal_db.executed_side_effects],
+                events_by_turn=[[e.receipt_no for e in t.business_events] for t in trace.turns],
+                replies=[t.reply_text for t in trace.turns],
             )
             del self.pending[sid]
         return list(prompts)
@@ -186,12 +208,14 @@ def generate(model, tok, requests, args, deadline):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path, help="Training directory containing metrics.json and adapter/")
+    parser.add_argument("--previous", type=Path, help="Replay a second adapter on the same base and hardware")
+    parser.add_argument("--journeys", action="store_true", help="Use supplemental transactions with PYTHONPATH=src:examples")
     parser.add_argument("--batch", type=int, default=16)
     parser.add_argument("--prefill-tokens", type=int, default=20000)
     parser.add_argument("--max-tokens", type=int, default=256)
     parser.add_argument("--seconds", type=int, default=960)
     args = parser.parse_args()
-    out = args.run / "model-edd"
+    out = args.run / ("journeys" if args.journeys else "model-edd")
     out.mkdir(exist_ok=True)
     run = json.loads((args.run / "metrics.json").read_text())
     set_seed(42)
@@ -202,15 +226,21 @@ def main():
         dtype=dtype, device_map={"": 0}, attn_implementation="sdpa",
     )
     model = PeftModel.from_pretrained(base, args.run / "adapter").eval()
+    runs = [Replays(name, args.journeys) for name in ["lora", "base"]]
+    if args.previous:
+        model.load_adapter(args.previous / "adapter", adapter_name="v1")
+        runs.append(Replays("previous", args.journeys))
     start = time.monotonic()
-    deadline = start + min(args.seconds, 960) - 3  # reserve final replay and export time
-    runs = [Replays("lora"), Replays("base")]
+    deadline = start + args.seconds - 3  # reserve final replay and export time
     batch_sizes = {r.name: [] for r in runs}
     while any(r.pending for r in runs) and time.monotonic() < deadline:
         for r in runs:
             batch = r.collect(args.batch)
             if not batch or time.monotonic() >= deadline:
                 continue
+            if args.previous and r.name != "base":
+                model.set_adapter("v1" if r.name == "previous" else "default")
+                model.eval()
             with (model.disable_adapter() if r.name == "base" else nullcontext()):
                 outputs = generate(model, tok, batch, args, deadline)
             batch_sizes[r.name].append(len(outputs))
@@ -224,7 +254,7 @@ def main():
         with (out / f"{r.name}.jsonl").open("w") as f:
             for sid in sorted(r.completed):
                 print(json.dumps(r.completed[sid], ensure_ascii=False), file=f)
-    paired = sorted(runs[0].completed.keys() & runs[1].completed.keys())
+    paired = sorted(set.intersection(*(set(r.completed) for r in runs)))
     report = dict(
         model=run["settings"]["model"], revision=run["model_revision"], gpu=torch.cuda.get_device_name(),
         batch_sizes=batch_sizes, peak_memory_gb=round(torch.cuda.max_memory_allocated() / 1e9, 3),

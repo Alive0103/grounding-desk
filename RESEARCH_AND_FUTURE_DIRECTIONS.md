@@ -37,3 +37,11 @@ The current card score checks structured fields and silence. In a future consent
 Report separate distributions for input buffering, compiler prefill, decoding, scoped tool calls, commit and delivery. Compare cold and warm starts at fixed prompt and completion lengths, concurrency and hardware. The current twenty-prompt sample is too small for a dependable tail estimate. A 200 ms target requires an explicit boundary, such as time to first token or end of command generation.
 
 先约定 200 毫秒指首个 token 还是整条指令。统一硬件、并发量和输入输出长度，分别测冷启动、热启动、消息等待、预填充、解码、工具访问、提交和传输。当前二十条留出样本只作观察。
+
+## 6. How do policy and dialogue state interact? 如何连接当前流程、历史材料和业务结果？
+
+从客户目标开始看一条完整链路。选择订单、补齐材料、读取工具结果和提交交易分别需要不同的证据。模型提取意图和本轮增量，当前问题限定可解释的短答，订单工具提供可核验的金额与状态。发生更正、订单切换、人工接管或报价变化时，重新判断是否具备提交条件。保留每一轮的模型提议、被拒原因、真实写入和用户可见回执，才能区分“模型说错但被拦住”与“流程走错且已提交”。
+
+第二轮把[同一句话的六个阶段](colab/V2_DATA.md)、[过期特例的影响](colab/CONTEXT_STUDY.md)和[两组完整业务回放](colab/MODEL_EDD.md)并列观察。后续要加入长度相等且无关的历史材料作对照，按订单、语言模板和客户任务整组留出。对一次改动同步检查原任务回退、无效授权、遗漏写入、转接质量和时延。未通过的场景先按最早偏离的步骤归因，另建同类训练案例，保留原题用于回归观察。
+
+Treat order selection, information collection, quoting and confirmation as separate decisions. Preserve the model proposal, rejection reason, actual write and customer receipt for each turn. Replay new and existing tasks together after a change. Separate the effects of longer prompts from the effects of conflicting examples by adding a length-matched neutral condition. Keep evaluation prompts out of future training data and reserve new task families for a fresh evaluation.

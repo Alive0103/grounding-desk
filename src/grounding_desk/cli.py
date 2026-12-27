@@ -19,7 +19,7 @@ def compiler(name):
     if name == "vllm":
         return VLLMHttpDUCompiler(
             base_url=os.getenv("GDESK_VLLM_URL", "http://localhost:8000/v1"),
-            model=os.environ["GDESK_MODEL"], fallback_on_error=False,
+            model=os.environ["GDESK_MODEL"], timeout_s=60, fallback_on_error=False,
         )
     if name == "gemini":
         return GeminiDUCompiler(model=os.environ["GDESK_MODEL"], api_key=os.environ["GEMINI_API_KEY"])

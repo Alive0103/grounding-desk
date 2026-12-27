@@ -34,7 +34,7 @@ uv run --frozen python examples/misses.py R1-19 R2-03
 uv run --frozen python examples/transactions.py
 ```
 
-第一条输出 `grounded.json`、`baseline.json` 和 `benchmark.json`。前两份有逐次判定。第二条不带场景编号时列出全部未通过情况，并在独立副本上尝试部分补轮。第三条重新生成[13 段补充交易记录](../reports/transactions.md)，含 40 个对话轮次、10 次模拟写入。两组补充回放均不并入原始成绩。
+第一条输出 `grounded.json`、`baseline.json` 和 `benchmark.json`。前两份有逐次判定。第二条不带场景编号时列出全部未通过情况，并在独立副本上尝试部分补轮。第三条重新生成[16 段补充交易记录](../reports/transactions.md)，含 53 个对话轮次、12 次模拟写入。两组补充回放均不并入原始成绩。
 
 将新的 `benchmark.json` 复制到 `src/grounding_desk/reports/` 即可更新工作台。运行 `uv run --frozen --extra dev python examples/benchmark_chart.py` 可重画图表。
 

@@ -92,6 +92,13 @@ interface Prediction {
   text: string
 }
 
+interface ReplayCounts {
+  strict_pass: number
+  raw_edd_pass: number
+  db_consistent: number
+  rejected_cases: number
+}
+
 export interface Training {
   status: string
   model: string
@@ -101,18 +108,79 @@ export interface Training {
   loss: number[]
   notes?: string
   dtype?: string
-  examples_scored?: Array<{ input: string; target: string; base: Prediction; lora: Prediction }>
+  examples_scored?: Array<{ row_id: number; input: string; target: string; base: Prediction; lora: Prediction }>
   business?: {
+    gpu: string
+    complete: boolean
+    matched_previous: boolean
     total_cases: number
     paired_cases: number
-    paired: Record<'base' | 'lora', {
-      strict_pass: number
-      raw_edd_pass: number
-      db_consistent: number
-      rejected_cases: number
-    }>
+    paired: { base: ReplayCounts; lora: ReplayCounts; previous?: ReplayCounts }
   }
   metrics?: Record<string, number>
+}
+
+interface ShortDecision {
+  exact: boolean
+  false_confirmation: boolean
+  decision: string
+}
+
+interface ContextDecision {
+  current: string
+  conflict: string
+  current_exact: boolean
+  conflict_exact: boolean
+}
+
+interface JourneyTrial {
+  strict_pass: boolean
+  db_consistent: boolean
+  failures: string[]
+  writes: Array<{ tool: string; receipt: string }>
+  replies: string[]
+  events_by_turn: string[][]
+  calls: Array<{ turn: number; utterance: string; output: string; rejection?: string }>
+}
+
+export interface Journey extends Record<'base' | 'v1' | 'v2', JourneyTrial> {
+  id: string
+  title: string
+  expected: string[]
+  turns: string[]
+}
+
+export interface Study {
+  journeys?: Journey[]
+  splits: Array<{
+    name: 'multi-turn' | 'original'
+    n: number
+    base: number
+    v1: number
+    v2: number
+    fixed: number
+    regressed: number
+  }>
+  short: Array<{
+    stage: string
+    input: string
+    intent: string
+    v1: ShortDecision
+    v2: ShortDecision
+  }>
+  context: Array<{
+    id: string
+    user: string
+    example: string
+    gold: string
+    v1: ContextDecision
+    v2: ContextDecision
+  }>
+}
+
+export interface TrainingReport extends Training {
+  experiments?: Array<Training & { id: string; label: string }>
+  study?: Study
 }
 
 async function request(path: string, body?: object) {

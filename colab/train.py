@@ -1,6 +1,7 @@
 """Single-GPU Qwen DU distillation, followed by paired held-out greedy decoding."""
 
 import argparse
+import hashlib
 import json
 import random
 import time
@@ -9,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from peft import LoraConfig, get_peft_model
+from peft import LoraConfig, PeftModel, get_peft_model
 from pydantic import ValidationError
 from transformers import AutoModelForCausalLM, AutoTokenizer, get_cosine_schedule_with_warmup, set_seed
 
@@ -20,8 +21,8 @@ ROOT = Path(__file__).parent
 DATA = ROOT / "data"
 
 
-def load_rows(split):
-    return [json.loads(line) for line in (DATA / f"{split}.jsonl").read_text().splitlines()]
+def load_rows(split, folder=DATA):
+    return [json.loads(line) for line in (folder / f"{split}.jsonl").read_text().splitlines()]
 
 
 def save(path, value):
@@ -51,7 +52,7 @@ def sft_loss(model, batch, pad):
 
 
 def train(model, tok, args):
-    rows = [encode(tok, row) for row in load_rows("train")]
+    rows = [encode(tok, row) for row in load_rows("train", args.train_data)]
     print(f"Encoded {len(rows)} examples. Longest sequence {max(len(ids) for ids, _ in rows)} tokens")
     model.train()
     if args.checkpointing:
@@ -78,6 +79,8 @@ def train(model, tok, args):
                       "grad_norm": norm.item(), "seconds": round(time.perf_counter() - started, 2)}
             scheduler.step()
             print(json.dumps(record), file=log, flush=True)
+            if args.save_every and step % args.save_every == 0 and step < args.steps:
+                model.save_pretrained(args.out / f"step-{step}")
             if step == 1 or step % 5 == 0 or step == args.steps:
                 print(json.dumps(record))
     model.gradient_checkpointing_disable()
@@ -135,6 +138,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default="Qwen/Qwen2.5-3B-Instruct")
     parser.add_argument("--out", type=Path, default=ROOT / "outputs")
+    parser.add_argument("--revision", help="Pin the base model and tokenizer to a Hub revision")
+    parser.add_argument("--train-data", type=Path, default=DATA, help="Training split. Evaluation always uses the original heldout split.")
+    parser.add_argument("--init-adapter", type=Path, help="Start a new optimizer from an existing PEFT adapter")
+    parser.add_argument("--save-every", type=int, default=0)
     parser.add_argument("--steps", type=int, default=75)
     parser.add_argument("--batch", type=int, choices=[1, 2, 4, 8, 16], default=4)
     parser.add_argument("--eval-count", type=int, default=20)
@@ -148,14 +155,22 @@ def main():
     run = {"settings": vars(args), "gpu": torch.cuda.get_device_name(), "dtype": str(dtype),
            "versions": {k: version(k) for k in ("torch", "transformers", "peft", "accelerate")},
            "data": json.loads((DATA / "manifest.json").read_text())}
+    if args.train_data != DATA:
+        run["data"]["train"] = json.loads((args.train_data / "manifest.json").read_text())["train"]
+    if args.init_adapter:
+        weights = args.init_adapter / "adapter_model.safetensors"
+        run["parent_sha256"] = hashlib.sha256(weights.read_bytes()).hexdigest()
     print(run)
-    tok = AutoTokenizer.from_pretrained(args.model)
-    base = AutoModelForCausalLM.from_pretrained(args.model, dtype=dtype, device_map={"": 0},
+    tok = AutoTokenizer.from_pretrained(args.model, revision=args.revision)
+    base = AutoModelForCausalLM.from_pretrained(args.model, dtype=dtype, device_map={"": 0}, revision=args.revision,
                                               attn_implementation="sdpa")
     run["model_revision"] = base.config._commit_hash
-    config = LoraConfig(task_type="CAUSAL_LM", r=16, lora_alpha=32,
-                        target_modules=["q_proj", "v_proj", "o_proj"])
-    model = get_peft_model(base, config)
+    if args.init_adapter:
+        model = PeftModel.from_pretrained(base, args.init_adapter, is_trainable=True)
+    else:
+        config = LoraConfig(task_type="CAUSAL_LM", r=16, lora_alpha=32,
+                            target_modules=["q_proj", "v_proj", "o_proj"])
+        model = get_peft_model(base, config)
     model.print_trainable_parameters()
     report = args.out / "metrics.json"
     save(report, run)

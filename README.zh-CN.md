@@ -45,7 +45,7 @@ uv run --frozen gdesk benchmark --output colab/outputs/replay
 
 原始 105 个场景各重复八次，规则版每次通过 **67/105**。模拟基线的 pass¹ 为 **51.8%**，pass⁸ 为 **7.6%**，但数据库终态一致率更高，达到 79.6%，规则版为 63.8%。规则版未通过的 38 个场景均在预期写入前结束。[复盘索引](docs/reports/failures.md)逐项列出需要确认、补充信息或恢复办理的情况。
 
-另有 [13 段完整对话](docs/reports/transactions.md)覆盖实际提交、报价变化、撤回和交接，结果单列。Qwen 实验请看[训练与模型业务评测](docs/reports/qwen.md)和[复现说明](colab/README.md)。工作台不会自动切换到微调模型。
+另有 [16 段完整对话](docs/reports/transactions.md)覆盖实际提交、报价变化、撤回和交接，结果单列。Qwen 实验请看[训练与模型业务评测](docs/reports/qwen.md)和[复现说明](colab/README.md)。工作台不会自动切换到微调模型。
 
 ## 从源码继续
 

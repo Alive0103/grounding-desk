@@ -71,6 +71,14 @@ JOURNEYS = [
     journey("TX13", "确认前店铺改价", [PRICE, {"user_utterance": YES, "notes": "店铺调价至 ¥279"}, YES],
             replies=["¥35.00", "¥20.00"], db={"expected_price_protection_orders": ["ORD-772B"]},
             writes={"claim_price_protection": {"refund_diff_cny": 20}}),
+    journey("TX14", "没有选单时先应答，再按序号选择", ["我要退货", "可以", "第一个", "开胶", "自行寄回", YES],
+            replies=["ORD-901A 因开胶退货"], db={"expected_refund_orders": ["ORD-901A"]},
+            writes={"execute_refund": {"amount_cny": 499}}),
+    journey("TX15", "拒绝后不能沿用旧授权", [CANCEL, "先别提交", "确认", "不用了"],
+            replies=["暂不提交", "已放弃当前草稿"], db={"order_statuses": {"ORD-610E": "PAID_UNSHIPPED"}}),
+    journey("TX16", "报价后弱应答与明确授权分开", [PRICE, "可以", YES],
+            writes={"claim_price_protection": {"refund_diff_cny": 35}},
+            db={"expected_price_protection_orders": ["ORD-772B"]}),
 ]
 
 
@@ -78,7 +86,7 @@ class Replay(GroundingDesk):
     """Supply two external events, leaving compilation and execution to the real runtime."""
 
     def step(self, text, *, turn):
-        if turn.modality == "BUTTON_CLICK":
+        if turn.modality == "BUTTON_CLICK" and self.confirm_button:
             self.env.active_frame.pending_confirmation.expires_at_ts = 0
             text = self.confirm_button
         if turn.notes == "店铺调价至 ¥279":
@@ -88,9 +96,8 @@ class Replay(GroundingDesk):
         return result
 
 
-def replay(evaluator, scenario, expected):
-    trace = evaluator.simulator.drive_scenario(scenario, Replay)
-    failures = evaluator.audit_single_trial(scenario, trace).failure_reasons
+def audit_writes(trace, expected):
+    failures = []
     writes = trace.terminal_db.executed_side_effects
     final = trace.turns[-1]
     if [w.tool_name for w in writes] != list(expected):
@@ -108,7 +115,7 @@ def replay(evaluator, scenario, expected):
             w.receipt_no not in receipts for w in writes
         ):
             failures.append("写入记录、业务事件和工具回执未对应")
-    return trace, failures
+    return failures
 
 
 def main():
@@ -116,7 +123,8 @@ def main():
     summary, details = [], []
     passed = 0
     for scenario, expected in JOURNEYS:
-        trace, failures = replay(evaluator, scenario, expected)
+        trace = evaluator.simulator.drive_scenario(scenario, Replay)
+        failures = evaluator.audit_single_trial(scenario, trace).failure_reasons + audit_writes(trace, expected)
         passed += not failures
         result = "通过" if not failures else "、".join(failures)
         title = f"{scenario.scenario_id} · {scenario.title}"

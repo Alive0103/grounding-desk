@@ -45,7 +45,7 @@ The default compiler uses rules. The API stages both sandboxes on private copies
 
 In the original 105 scripts, the rule runtime passed **67/105** on every repetition. The simulated baseline achieved **51.8%** on pass¹ and **7.6%** on pass⁸. It matched more expected database end states (79.6% vs 63.8%). All 38 rule misses ended without a required write. The [case index](docs/reports/failures.md) distinguishes outstanding confirmations from missing details and interrupted drafts.
 
-The [13 additional dialogues](docs/reports/transactions.md) exercise complete transactions, changed terms, cancellation and handoff. They have separate scores. For the actual Qwen experiment, see [the training report](docs/reports/qwen.md) and [reproduction guide](docs/en/training.md). The workbench never loads model weights automatically.
+The [16 additional dialogues](docs/reports/transactions.md) exercise complete transactions, changed terms, cancellation and handoff. They have separate scores. For the actual Qwen experiment, see [the training report](docs/reports/qwen.md) and [reproduction guide](docs/en/training.md). The workbench never loads model weights automatically.
 
 ## Project map
 
