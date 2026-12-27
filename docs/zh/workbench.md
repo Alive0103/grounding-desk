@@ -43,8 +43,9 @@ uv run --frozen gdesk chat '请查订单 ORD-772B 的价保' '确认提交'
 | 打断改址 | 新建会话，选 **场景库 → 中途打断**，发送改址请求。在确认前点 **打断查物流 → 发送**。核对 `BARGE_IN` 标记和 ORD-883D 的物流信息。 |
 | 模拟连发 | 点 **连发模拟**，分两行输入 `帮我查物流` 和 `ORD-883D`，点 **发送**。多条消息合成一轮，执行轨迹记录分批原因和累计耗时。 |
 | 人工回写 | 新建会话，选 **场景库 → 锁定库存 → 发送**，点 **查看交接卡**。在 **人工接管** 填入备注 `专员核实换货单`，在单号栏单独填入模拟值 `EXC-2026122791`。点 **回写并恢复 AI → 向 AI 核对专员单号**，检查回复是否引用该值。输入单号是模拟人工核实，不会创建换货订单。 |
-| 基准评测 | 切换 pass¹、pass⁴、pass⁸，比较五组场景中连续 k 次全部成功的概率。确定性规则在相同输入下重复给出相同结果。 |
-| 模型训练 | 查看记录的设备、步数、损失和已生成的留出集指标。**刷新** 重读本地报告。此页不会启动训练，也不会切换对话使用的模型。 |
+| 历史快照分叉 | 拖动 **快照回放** 滑块回到任意历史轮次 $k$（例如刚给出报价尚未提交前），点击 **从该快照分叉试探**。服务端会深度克隆第 $k$ 轮的会话栈、独立模拟订单库与回执作用域，生成新会话供反事实分支探索，原会话时间线保持零污染。 |
+| 实时故障注入 | 在对话工具栏点击 **故障注入**，为指定工具配置 `EMPTY_RESULT`（空返回）、`HTTP_504`（网关超时）或 `HTTP_200_BIZ_ERR`（HTTP 200 假成功业务报错）。观察 `GroundingDesk` 诚实降级或连续故障升级 `E01_SOT_TOOL_FAILURE`，而模拟基线易凭空编造退款单号。 |
+| 评测、链路容灾与训练 | 在顶部导航切换 **基准评测**（`pass¹/pass⁴/pass⁸`）、**链路与容灾**（六阶段全链路归因、Protocol A/B 对照、四切点 WAL 崩溃对账与 `7.00×` Compact-DSL 压缩）以及 **模型训练**（设备、损失曲线与 16 段逐轮追踪）。 |
 
 ## HTTP 和事件流
 
@@ -61,8 +62,10 @@ curl -fsS "$api/sessions/$sid/history"
 - `POST /api/sessions` 返回 `session_id`、`state`、`orders`。使用完整 ID。每条 `text` 去除首尾空白后为 1–2000 个字符，`packets` 最多放 16 条先到的消息。设置 `barge_in: true` 模拟打断。
 - 省略 `?stream=true` 可得到整轮 JSON。流式模式推送阶段和最终结果。示例阶段为 `event: stage`，下一行为 `data: {"label":"DU_COMPILE","ms":0.42}`。毫秒数从服务端处理本轮消息时开始累计，实际值随运行变化。
 - `event: result` 的数据含 `text`、`grounded`、`baseline`、`state`、`timeline`。回复见 `grounded.reply_text`，回执见 `grounded.tool_receipts`。点击按钮时，把最新 `grounded.buttons` 中所选按钮的 `payload` 原样作为下一轮 `text`，并传 `"modality":"BUTTON"`。
-- `POST /api/sessions/{sid}/wrap-up` 仅用于人工处理中的会话。示例请求体为 `{"summary":"专员核实换货单","verified_entities":["EXC-2026122791"]}`。最多 12 个单号，返回 `summary`、`state` 和 `timeline`。
-- 未知会话返回 HTTP 404。过期按钮或冲突请求可能返回 HTTP 409，流已建立时检查 `event: error` 的 `detail`。先查询历史再决定下一步。
-- `GET /api/benchmark` 与 `GET /api/training` 读取包内报告。运行 `uv run --frozen gdesk benchmark --output ./run` 可另存评测，工作台不会自动切换到该目录。
+- `POST /api/sessions/{sid}/wrap-up` 仅用于人工处理中的会话。示例请求体为 `{"summary":"专员核实换货单","verified_entities":["EXC-2026122791"]}`。该操作立即获取不可打断临界锁（`critical_immediate=True`），最多接受 12 个单号，返回 `summary`、`state` 和 `timeline`。
+- `POST /api/sessions/{sid}/fork` 接受 `{"turn_index": k}`（从 `0` 开始的快照序号），返回从第 $k$ 轮快照深度克隆的新 `session_id`（含独立订单副本、重绑定回执与绑定新 `sid` 的按钮令牌；跨分叉混用旧按钮令牌将触发 HTTP 409 拒止）。
+- `POST /api/sessions/{sid}/faults` 接受 `{"rules": {"query_refund_clearing_progress": "EMPTY_RESULT"}}`（可选 `NONE`、`EMPTY_RESULT`、`HTTP_504`、`HTTP_200_BIZ_ERR`），用于动态注入工具故障。
+- 未知会话返回 HTTP 404。过期按钮、跨会话按钮重放或版本/轮次冲突返回 HTTP 409，流已建立时检查 `event: error` 的 `detail`。先查询历史再决定下一步。
+- `GET /api/benchmark`、`GET /api/training`、`GET /api/chain-audit`、`GET /api/crash-recovery`、`GET /api/protocol-comparison` 与 `GET /api/compact-dsl` 读取包内报告。若已执行 `cd web && npm run build`，`gdesk serve` 会直接在 `http://127.0.0.1:8765` 托管前端静态工作台。
 
 服务使用单进程内存会话。刷新页面会打开新示例，重启 API 会清空会话。工作台模拟分包和打断，事件流只传阶段与结果，无法据此测量真实网络打断延迟。

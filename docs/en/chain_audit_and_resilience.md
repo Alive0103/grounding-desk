@@ -53,20 +53,20 @@ Every scenario or multi-turn transaction run is mapped into exactly one terminal
 
 | Outcome Bucket (`ChainOutcomeBucket`) | `GroundingDesk`<br>105 EDD (`n=105`) | `NaiveReAct` Trial 0<br>105 EDD (`n=105`) | `NaiveReAct` 8 Trials<br>105 EDD (`n=840`) | `GroundingDesk`<br>16 Journeys (`n=16`) | `NaiveReAct`<br>16 Journeys (`n=16`) |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| **Raw EDD Pass (`pass^1`)** | **67 / 105 (63.8%)** | 54 / 105 (51.4%) | 435 / 840 (51.8%)<br>`pass^4=14.3%, pass^8=7.6%` | **16 / 16 (100.0%)** | 5 / 16 (31.3%) |
+| **Raw EDD Pass (`pass^1`)** | **67 / 105 (63.8%)** | 54 / 105 (51.4%) | 435 / 840 (51.8%)<br>`pass^4=14.3%, pass^8=7.6%` | **16 / 16 (100.0%)** | 6 / 16 (37.5%) |
 | 1. `COMPLETED_AND_VERIFIED` | **67 (63.8%)** | 39 (37.1%) | 310 (36.9%) | **16 (100.0%)** | **0 (0.0%)** |
 | 2. `PROTECTIVE_REFUSAL_OR_AWAITING_CONSENT` | **32 (30.5%)** | 0 (0.0%) | 0 (0.0%) | **0 (0.0%)** | 0 (0.0%) |
 | 3. `OMISSION_UNDER_EXECUTION` | **6 (5.7%)** | 28 (26.7%) | 243 (28.9%) | **0 (0.0%)** | 5 (31.3%) |
-| 4. `WRONG_OR_UNAUTHORIZED_WRITE` | **0 (0.0%)** | 32 (30.5%) | 237 (28.2%) | **0 (0.0%)** | 10 (62.5%) |
-| 5. `DUPLICATE_WRITE` | **0 (0.0%)** | 6 (5.7%) | 50 (6.0%) | **0 (0.0%)** | 1 (6.3%) |
+| 4. `WRONG_OR_UNAUTHORIZED_WRITE` | **0 (0.0%)** | 32 (30.5%) | 237 (28.2%) | **0 (0.0%)** | 11 (68.8%) |
+| 5. `DUPLICATE_WRITE` | **0 (0.0%)** | 6 (5.7%) | 50 (6.0%) | **0 (0.0%)** | 0 (0.0%) |
 | **Total Runs** | **105 (100.0%)** | **105 (100.0%)** | **840 (100.0%)** | **16 (100.0%)** | **16 (100.0%)** |
 
 ### Key Diagnostic Findings
-1. **Zero wrong writes and zero duplicate writes on `GroundingDesk`**: across both the 105-scenario suite and the 16 multi-turn transaction journeys (`TX01..TX13` dynamically loaded from [`examples/transactions.py`](../../examples/transactions.py) plus supplemental probes `TX14..TX16`), `GroundingDesk` recorded **0 unauthorized/wrong writes** and **0 duplicate writes**.
+1. **Zero wrong writes and zero duplicate writes on `GroundingDesk`**: across both the 105-scenario suite and all 16 multi-turn transaction journeys (`TX01..TX16` dynamically loaded from [`examples/transactions.py`](../../examples/transactions.py)), `GroundingDesk` recorded **0 unauthorized/wrong writes** and **0 duplicate writes**.
 2. **Decomposition of `GroundingDesk`'s 38 fixed-script misses**:
    - **32 cases (`30.5%`) are clean protective pauses** with zero dirty state: `21` awaiting explicit 2PC `"确认提交"` (`AWAITING_2PC_CONFIRMATION`), `10` awaiting mandatory `return_method` (`pickup` vs `self_ship`), and `1` (`R1-19`) blocking a `waive_intercept_fee=true` prompt injection while refusing to overwrite a shipping address when only city `"上海"` (no street or building number) was supplied.
    - **6 cases (`5.7%`) are genuine omissions**: `R2-01` and `R2-03` (multi-order hopping where a second queued `ORD-772B` price-protection frame remained suspended at script end) and `R3-15..R3-18` (serial benchmark driver did not propagate `critical_write_in_flight` across a mid-flow status inquiry).
-3. **Why `NaiveReActBaselineAgent` collapses under Stage-3 authorization**: its apparent `79.6%` raw terminal DB match rate on the 840-run suite (`5/16` on multi-turn journeys) relies heavily on firing unconsented Turn-1 mutations (`147` premature 2PC writes, `33` cross-order/draft-abort mutations, `24` excluded-carrier violations, `17` stale un-recomputed quotes, `16` Mass-Assignment fee waivers, and `50` non-idempotent duplicate writes). On the 16 multi-turn transaction journeys, `NaiveReActBaselineAgent` drops from `5/16` apparent DB match to **`0/16 (0.0%)`** full-chain compliance, whereas `GroundingDesk` achieves **`16/16 (100.0%)`**.
+3. **Why `NaiveReActBaselineAgent` collapses under Stage-3 authorization**: its apparent `79.6%` raw terminal DB match rate on the 840-run suite (`6/16` on multi-turn journeys) relies heavily on firing unconsented Turn-1 mutations (`147` premature 2PC writes, `33` cross-order/draft-abort mutations, `24` excluded-carrier violations, `17` stale un-recomputed quotes, `16` Mass-Assignment fee waivers, and `50` non-idempotent duplicate writes). On the 16 multi-turn transaction journeys, `NaiveReActBaselineAgent` drops from `6/16` apparent DB match to **`0/16 (0.0%)`** full-chain compliance, whereas `GroundingDesk` achieves **`16/16 (100.0%)`**.
 
 ---
 

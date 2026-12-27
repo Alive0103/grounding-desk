@@ -1,6 +1,6 @@
 # 如何读这组评测
 
-[English](../en/evaluation.md) · [原始摘要](../../src/grounding_desk/reports/benchmark.json) · [未通过场景](../reports/failures.md) · [Qwen 实验](../reports/qwen.md)
+[English](../en/evaluation.md) · [原始摘要](../../src/grounding_desk/reports/benchmark.json) · [未通过场景](../reports/failures.md) · [六阶段链路审计](../reports/chain_attribution.md) · [Protocol B 与崩溃对账](../reports/crash_and_protocol_b.md) · [Qwen 实验](../reports/qwen.md)
 
 ## 先核对分母
 
@@ -30,11 +30,14 @@
 
 ```sh
 uv run --frozen gdesk benchmark --output colab/outputs/replay
+uv run --frozen gdesk protocol-b
+uv run --frozen gdesk chain-audit
+uv run --frozen gdesk crash-test --trials 100
 uv run --frozen python examples/misses.py R1-19 R2-03
 uv run --frozen python examples/transactions.py
 ```
 
-第一条输出 `grounded.json`、`baseline.json` 和 `benchmark.json`。前两份有逐次判定。第二条不带场景编号时列出全部未通过情况，并在独立副本上尝试部分补轮。第三条重新生成[16 段补充交易记录](../reports/transactions.md)，含 53 个对话轮次、12 次模拟写入。两组补充回放均不并入原始成绩。
+第一条输出 `grounded.json`、`baseline.json` 和 `benchmark.json`（前两份含逐次判定）。`gdesk protocol-b` 运行仅观察对外公开回复与按钮的对称交互评测（`GroundingDesk` 全断言通过 `102/105`、数据库终态一致 `103/105`、`0` 越权写入，详见 [Protocol B 与崩溃恢复报告](../reports/crash_and_protocol_b.md)）。`gdesk chain-audit` 对 105 题与 16 段完整交易逐轮执行「澄清 → 选单 → 授权 → 重算 → 回执 → 转人工」六阶段归因（详见[六阶段审计报告](../reports/chain_attribution.md)与[韧性深潜](chain_audit_and_resilience.md)）。`gdesk crash-test` 运行四切点 WAL 崩溃对账混沌测试（`100/100` 恢复，`0` 重复写入）。`examples/misses.py` 不带编号时列出全部未通过情况，`examples/transactions.py` 重新生成 [16 段补充交易记录](../reports/transactions.md)；所有补充评测均不改变原始 105 题成绩。
 
 将新的 `benchmark.json` 复制到 `src/grounding_desk/reports/` 即可更新工作台。运行 `uv run --frozen --extra dev python examples/benchmark_chart.py` 可重画图表。
 

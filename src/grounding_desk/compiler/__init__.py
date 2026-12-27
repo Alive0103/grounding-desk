@@ -5,6 +5,16 @@ from grounding_desk.compiler.ast_equivalence import (
     canonicalize_compilation,
     evaluate_ast_equivalence,
 )
+from grounding_desk.compiler.compact_dsl import (
+    CompactDSLBenchmarkReport,
+    CompactDSLSyntaxError,
+    benchmark_compact_dsl_corpus,
+    build_compact_ebnf_grammar,
+    build_compact_regex_grammar,
+    decode_compact_dsl,
+    encode_compact_dsl,
+    validate_wire_against_scope,
+)
 from grounding_desk.compiler.du_compiler import (
     BUTTON_PREFIX,
     BaseDUCompiler,
@@ -31,6 +41,8 @@ __all__ = [
     "BUTTON_PREFIX",
     "BaseDUCompiler",
     "BuiltSchemaBundle",
+    "CompactDSLBenchmarkReport",
+    "CompactDSLSyntaxError",
     "ConstrainedSchemaBuilder",
     "DeterministicHybridDUCompiler",
     "GeminiDUCompiler",
@@ -40,8 +52,14 @@ __all__ = [
     "GuidelineMatcher",
     "VLLMHttpDUCompiler",
     "ValidatedCompilation",
+    "benchmark_compact_dsl_corpus",
+    "build_compact_ebnf_grammar",
+    "build_compact_regex_grammar",
     "build_default_guidelines",
     "canonicalize_compilation",
+    "decode_compact_dsl",
+    "encode_compact_dsl",
     "evaluate_ast_equivalence",
     "validate_compiled_commands_and_acl",
+    "validate_wire_against_scope",
 ]

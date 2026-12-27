@@ -1,6 +1,6 @@
 # Reading the evaluation
 
-[中文](../zh/evaluation.md) · [Summary JSON](../../src/grounding_desk/reports/benchmark.json) · [Case index](../reports/failures.md) · [Qwen experiment](../reports/qwen.md)
+[中文](../zh/evaluation.md) · [Summary JSON](../../src/grounding_desk/reports/benchmark.json) · [Case index](../reports/failures.md) · [6-Stage chain audit](../reports/chain_attribution.md) · [Protocol B & WAL crash report](../reports/crash_and_protocol_b.md) · [Qwen experiment](../reports/qwen.md)
 
 ## Denominators and scoring
 
@@ -30,11 +30,14 @@ Of the 38 rule misses, 22 awaited approval, 10 lacked a return method, four need
 
 ```sh
 uv run --frozen gdesk benchmark --output colab/outputs/replay
+uv run --frozen gdesk protocol-b
+uv run --frozen gdesk chain-audit
+uv run --frozen gdesk crash-test --trials 100
 uv run --frozen python examples/misses.py R1-19 R2-03
 uv run --frozen python examples/transactions.py
 ```
 
-The first command saves `grounded.json`, `baseline.json` and `benchmark.json`, with trial verdicts in the first two. Omit IDs from the second to group all misses and try selected hypothetical continuations in independent sandboxes. The third writes [16 supplemental transcripts](../reports/transactions.md), covering 53 turns and 12 simulated writes. Neither set of additional turns changes the original scores.
+The first command saves `grounded.json`, `baseline.json` and `benchmark.json`, with trial verdicts in the first two. `gdesk protocol-b` runs the outward-only symmetric interactive consent comparison (`102/105` full pass, `103/105` terminal DB match, `0` unauthorized writes on `GroundingDesk`; see [Protocol B & WAL Crash Report](../reports/crash_and_protocol_b.md)). `gdesk chain-audit` audits all six stages (`Clarification → Selection → Authorization → Recomputation → Receipt → Handoff`) across the 105 scenarios and 16 journeys (see [6-Stage Chain Attribution](../reports/chain_attribution.md) and [Resilience Deep Dive](chain_audit_and_resilience.md)). `gdesk crash-test` exercises `CUT_1..CUT_4` durable WAL crash reconciliation (`100/100` recovered, `0` duplicates). Omit IDs from `examples/misses.py` to group all Protocol-A misses in independent sandboxes. `examples/transactions.py` writes [16 supplemental transcripts](../reports/transactions.md); neither supplemental protocol alters the original 105-scenario Protocol-A scores.
 
 Copy a new `benchmark.json` into `src/grounding_desk/reports/` to update the UI. Run `uv run --frozen --extra dev python examples/benchmark_chart.py` to redraw the plots.
 
