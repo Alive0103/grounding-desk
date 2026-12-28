@@ -206,9 +206,8 @@ ident_or_str         ::= ident | string_lit
 
 ```sh
 # 运行 1,320 对正反例双射往返、特殊字符模糊转义与 SlotAcl 动态语法防火墙全套单测
-/Users/alive/doc/grounding-desk/.venv/bin/pytest tests/test_compact_dsl.py -v
+uv run --frozen pytest tests/test_compact_dsl.py -v
 
 # 本地一键重算 1,320 条语料压缩基准统计
-PYTHONPATH=src /Users/alive/doc/grounding-desk/.venv/bin/python -c \
-  "from grounding_desk.compiler.compact_dsl import benchmark_compact_dsl_corpus; print(benchmark_compact_dsl_corpus().combined.model_dump_json(indent=2))"
+uv run --frozen gdesk compact-dsl
 ```

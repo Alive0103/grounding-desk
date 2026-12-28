@@ -72,5 +72,6 @@ Token counts below use our deterministic offline Qwen2 pre-tokenizer estimator c
 ## 本地复现 · Local Verification
 
 ```sh
-/Users/alive/doc/grounding-desk/.venv/bin/pytest tests/test_compact_dsl.py -v
+uv run --frozen pytest tests/test_compact_dsl.py -v
+uv run --frozen gdesk compact-dsl
 ```

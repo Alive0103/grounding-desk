@@ -175,11 +175,11 @@ INTENT_PERSISTED -> DISPATCHED_UNCERTAIN -> PROVIDER_COMMITTED -> SESSION_COMMIT
 
 ```sh
 # 1. 验证六阶段全链路审计与五分类结局归因（原 105 题 + 16 段多轮交易）
-/Users/alive/doc/grounding-desk/.venv/bin/pytest tests/test_chain_audit.py -v
+uv run --frozen pytest tests/test_chain_audit.py -v
 
 # 2. 验证对称外部可见 Protocol B 与逐笔 1-to-1 授权对齐核验
-/Users/alive/doc/grounding-desk/.venv/bin/pytest tests/test_consent_protocol.py -v
+uv run --frozen pytest tests/test_consent_protocol.py -v
 
 # 3. 验证 Level A（100 次四切点混沌）、Level B（运行时实装）与 Level C（os._exit(9) 跨进程恢复）
-/Users/alive/doc/grounding-desk/.venv/bin/pytest tests/test_crash_recovery_4cutpoints.py -v
+uv run --frozen pytest tests/test_crash_recovery_4cutpoints.py -v
 ```

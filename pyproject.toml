@@ -10,7 +10,7 @@ readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.12"
 authors = [
-  { name = "Wenzheng (Alive0103)", email = "wyy972477867@gmail.com" }
+  { name = "Alive0103", email = "972477867@qq.com" }
 ]
 keywords = [
   "ai-agent",
@@ -39,6 +39,12 @@ dev = [
   "pytest-cov>=6.0.0",
   "matplotlib>=3.9.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/Alive0103/grounding-desk"
+Repository = "https://github.com/Alive0103/grounding-desk"
+Issues = "https://github.com/Alive0103/grounding-desk/issues"
+Blog = "https://alive0103.github.io/"
 
 [project.scripts]
 gdesk = "grounding_desk.cli:main"

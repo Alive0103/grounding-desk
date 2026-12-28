@@ -102,12 +102,11 @@ Terminal-state assertions alone cannot tell *how* a write happened or *why* zero
 ## 本地复现 · Reproduce Locally
 
 ```sh
-/Users/alive/doc/grounding-desk/.venv/bin/pytest tests/test_chain_audit.py -v
+uv run --frozen pytest tests/test_chain_audit.py -v
 ```
 
-也可以通过 Python 一键重跑并导出 [`src/grounding_desk/reports/chain_attribution.json`](../../src/grounding_desk/reports/chain_attribution.json)：
+也可以通过 CLI 一键重跑并导出 [`src/grounding_desk/reports/chain_attribution.json`](../../src/grounding_desk/reports/chain_attribution.json)：
 
 ```sh
-PYTHONPATH=src /Users/alive/doc/grounding-desk/.venv/bin/python -c \
-  "from grounding_desk.edd.chain_audit import export_chain_attribution_json; export_chain_attribution_json()"
+uv run --frozen gdesk chain-audit --output src/grounding_desk/reports/chain_attribution.json
 ```

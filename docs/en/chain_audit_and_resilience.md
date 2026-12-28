@@ -175,11 +175,11 @@ All tests execute 100% locally and deterministically without external network ca
 
 ```sh
 # 1. Verify 6-Stage Chain Audit & 5-Bucket Attribution (105 EDD + 16 Multi-Turn Journeys)
-/Users/alive/doc/grounding-desk/.venv/bin/pytest tests/test_chain_audit.py -v
+uv run --frozen pytest tests/test_chain_audit.py -v
 
 # 2. Verify Symmetric Outward-Only Protocol B & 1-to-1 Per-Operation Write Audit
-/Users/alive/doc/grounding-desk/.venv/bin/pytest tests/test_consent_protocol.py -v
+uv run --frozen pytest tests/test_consent_protocol.py -v
 
 # 3. Verify Level A (100-trial CUT_1..4), Level B (Live Runtime), and Level C (os._exit(9)) WAL Recovery
-/Users/alive/doc/grounding-desk/.venv/bin/pytest tests/test_crash_recovery_4cutpoints.py -v
+uv run --frozen pytest tests/test_crash_recovery_4cutpoints.py -v
 ```

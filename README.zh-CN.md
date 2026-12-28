@@ -1,5 +1,7 @@
 # Grounding Desk
 
+[![CI](https://github.com/Alive0103/grounding-desk/actions/workflows/ci.yml/badge.svg)](https://github.com/Alive0103/grounding-desk/actions/workflows/ci.yml)
+
 [English](README.md) · [工作台与 API](docs/zh/workbench.md) · [运行机制](docs/zh/runtime.md) · [四层架构深潜](docs/zh/architecture_deep_dive.md) · [评测方法](docs/zh/evaluation.md) · [六阶段链路与容灾](docs/zh/chain_audit_and_resilience.md) · [紧凑指令协议](docs/zh/compact_dsl_spec.md) · [研究结论与路线图](RESEARCH_AND_FUTURE_DIRECTIONS.md)
 
 **一个可以逐轮核对的电商客服沙盒。** 办退款时插一句“先帮我查另一单物流”，再回到退款。你能看到客服识别了什么、选中了哪笔订单、什么时候真正写入，以及回复中的单号来自哪张回执。

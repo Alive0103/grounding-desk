@@ -207,9 +207,8 @@ Using the empirical Tesla T4 FP16 per-token decode slope measured on `Qwen2.5-3B
 
 ```sh
 # Run the full round-trip AST/ARQ bijectivity, fuzz escaping, and SlotAcl grammar firewall test suite
-/Users/alive/doc/grounding-desk/.venv/bin/pytest tests/test_compact_dsl.py -v
+uv run --frozen pytest tests/test_compact_dsl.py -v
 
 # Recompute the 1,320-row compression benchmark locally
-PYTHONPATH=src /Users/alive/doc/grounding-desk/.venv/bin/python -c \
-  "from grounding_desk.compiler.compact_dsl import benchmark_compact_dsl_corpus; print(benchmark_compact_dsl_corpus().combined.model_dump_json(indent=2))"
+uv run --frozen gdesk compact-dsl
 ```

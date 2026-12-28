@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    name: Python 3.12 Tests, Formal Model Check & Vue 3 Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+
+      - name: Sync Python dependencies
+        run: uv sync --frozen --python 3.12 --extra dev
+
+      - name: Run full pytest suite (334 tests + doc & diagram integrity)
+        run: uv run --frozen pytest -q
+
+      - name: Verify 16 multi-turn transaction journeys & BFS protocol model check
+        run: |
+          uv run --frozen gdesk journeys
+          uv run --frozen gdesk model-check --horizon 4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build bilingual Vue 3 + TypeScript workbench
+        working-directory: web
+        run: |
+          npm ci
+          npm run build

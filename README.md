@@ -1,5 +1,7 @@
 # Grounding Desk
 
+[![CI](https://github.com/Alive0103/grounding-desk/actions/workflows/ci.yml/badge.svg)](https://github.com/Alive0103/grounding-desk/actions/workflows/ci.yml)
+
 [简体中文](README.zh-CN.md) · [Workbench & API](docs/en/workbench.md) · [System design](docs/en/runtime.md) · [4-Layer deep dive](docs/en/architecture_deep_dive.md) · [Evaluation](docs/en/evaluation.md) · [6-Stage chain & WAL](docs/en/chain_audit_and_resilience.md) · [Compact-DSL](docs/en/compact_dsl_spec.md) · [Research & roadmap](RESEARCH_AND_FUTURE_DIRECTIONS.md)
 
 **A local customer service sandbox for inspecting what an agent heard, which order it selected, and what it actually changed.** Try a refund, interrupt it with a question about another order, then resume. Compare two isolated order histories and look up the tool receipt behind each answer.
